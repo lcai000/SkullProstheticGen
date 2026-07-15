@@ -128,10 +128,10 @@ def sample_points(
     return np.vstack([points_surface, points_uniform])
 
 
-def process_sample(f_in, f_out, n_points=500000, overwrite=False):
+def process_sample(f_in, f_out, n_points=500000, overwrite=False, skip_check=False):
     # Load meshes
     mesh = [trimesh.load(f) for f in f_in]
-    if any([not m.is_watertight for m in mesh]):
+    if not skip_check and any([not m.is_watertight for m in mesh]):
         raise errors.MeshNotClosedError
 
     # Sample points
@@ -209,8 +209,17 @@ if __name__ == "__main__":
         default=500000,
         help="Total number of sample points.",
     )
+    parser.add_argument(
+        "--skip_check",
+        action="store_true",
+        default=False,
+        help="Skip watertight check (allow non-closed meshes).",
+    )
     logger.add_logger_args(parser)
     args = parser.parse_args()
     logger.configure_logging(args)
 
-    process_sample(f_in=args.input, f_out=args.output, n_points=args.n_points)
+    process_sample(
+        f_in=args.input, f_out=args.output, n_points=args.n_points,
+        skip_check=args.skip_check,
+    )

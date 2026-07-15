@@ -16,3 +16,8 @@ constants.sh
 
 # Experiments directory
 deepjoin/experiments*
+output
+input
+
+# Mac OS
+.DS_Store

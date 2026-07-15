@@ -5,6 +5,9 @@ import os
 import random
 import math
 import multiprocessing
+import shutil
+import subprocess
+import sys
 
 import trimesh
 import torch
@@ -15,6 +18,21 @@ import core
 from networks.decoder_z_lb_both_leaky_n_sdf import Decoder
 
 STATUS_INDICATOR = None
+
+# Structured output directory layout
+MESH_NAME_MAP = {
+    0: ("fixed", "joined.obj"),
+    1: ("fixed", "predicted_original.obj"),
+    2: ("fixed", "fix.obj"),
+}
+DEBUG_DIR = "debug"
+ORIGINAL_DIR = "original"
+COMPARISON_GIF_NAME = "comparison.gif"
+COMPARISON_PNG_NAME = "comparison.png"
+NORMALIZED_MESH_NAME = "model_normalized_oriented_scaled.obj"
+PTS_NPZ_NAME = "pts.npz"
+SDF_NPZ_NAME = "sdf.npz"
+CODE_PTH_NAME = "code_test.pth"
 
 
 def reconstruct(
@@ -247,23 +265,31 @@ if __name__ == "__main__":
     )
     arg_parser.add_argument(
         "--input_points",
-        required=True,
-        help="Sample points, specified as a .npz file.",
+        default=None,
+        help="Sample points, specified as a .npz file. Derived from --output_dir if not set.",
     )
     arg_parser.add_argument(
         "--input_sdf",
-        required=True,
-        help="Sample sdf, specified as a .npz file.",
+        default=None,
+        help="Sample sdf, specified as a .npz file. Derived from --output_dir if not set.",
     )
     arg_parser.add_argument(
         "--output_meshes",
-        required=True,
-        help="Path template to save the meshes to.",
+        default=None,
+        help="Path template to save the meshes to. Derived from --output_dir if not set.",
     )
     arg_parser.add_argument(
         "--output_code",
-        required=True,
-        help="Path template to save the code to.",
+        default=None,
+        help="Path template to save the code to. Derived from --output_dir if not set.",
+    )
+    arg_parser.add_argument(
+        "--output_dir",
+        default=None,
+        type=str,
+        help="When set, creates a structured output directory with "
+             "original/, fixed/, debug/ subfolders. Preprocessing "
+             "(normalize, sample, sdf) is run automatically.",
     )
     arg_parser.add_argument(
         "--experiment",
@@ -387,6 +413,96 @@ if __name__ == "__main__":
     args = arg_parser.parse_args()
     core.configure_logging(args)
 
+    # Validate arguments
+    if args.output_dir is not None:
+        for name in ["input_points", "input_sdf", "output_meshes", "output_code"]:
+            if getattr(args, name) is not None:
+                logging.warning(
+                    "--%s is ignored when --output_dir is set", name
+                )
+    else:
+        missing = []
+        for name in ["input_points", "input_sdf", "output_meshes", "output_code"]:
+            if getattr(args, name) is None:
+                missing.append("--" + name)
+        if missing:
+            arg_parser.error(
+                "--output_dir not set; the following arguments are required: "
+                + ", ".join(missing)
+            )
+
+    base_dir = None
+    if args.output_dir is not None:
+        args.input_mesh = os.path.abspath(args.input_mesh)
+        input_stem = os.path.splitext(os.path.basename(args.input_mesh))[0]
+        base_dir = os.path.join(os.path.abspath(args.output_dir), input_stem)
+
+        debug_dir = os.path.join(base_dir, DEBUG_DIR)
+        os.makedirs(os.path.join(base_dir, ORIGINAL_DIR), exist_ok=True)
+        os.makedirs(os.path.join(base_dir, "fixed"), exist_ok=True)
+        os.makedirs(debug_dir, exist_ok=True)
+
+        normalized_mesh = os.path.join(debug_dir, NORMALIZED_MESH_NAME)
+        pts_file = os.path.join(debug_dir, PTS_NPZ_NAME)
+        sdf_file = os.path.join(debug_dir, SDF_NPZ_NAME)
+        code_file = os.path.join(debug_dir, CODE_PTH_NAME)
+
+        args.input_points = pts_file
+        args.input_sdf = sdf_file
+        args.output_code = code_file
+        args.output_meshes = os.path.join(base_dir, "fixed", "_tmp.obj")
+
+        # Run preprocessing steps
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        processor_dir = os.path.abspath(os.path.join(
+            script_dir, "..", "..", "fracturing", "processor"
+        ))
+
+        def _run(cmd_args):
+            cmd_args = [a for a in cmd_args if a != ""]
+            logging.info("Running: %s", " ".join(cmd_args))
+            subprocess.run(cmd_args, check=True,
+                           cwd=os.path.join(script_dir, ".."))
+
+        # 1. Normalize
+        _run([
+            sys.executable,
+            os.path.join(processor_dir, "process_normalize.py"),
+            args.input_mesh,
+            normalized_mesh,
+            "--skip_check",
+            "--debug" if args.debug else "",
+        ])
+
+        # 2. Sample points
+        _run([
+            sys.executable,
+            os.path.join(processor_dir, "process_sample.py"),
+            normalized_mesh,
+            pts_file,
+            "--skip_check",
+            "--debug" if args.debug else "",
+        ])
+
+        # 3. Compute SDF
+        _run([
+            sys.executable,
+            os.path.join(processor_dir, "process_sdf2.py"),
+            normalized_mesh,
+            sdf_file,
+            "--samples", pts_file,
+            "--debug" if args.debug else "",
+        ])
+
+        # 4. Copy original input to original/
+        original_dest = os.path.join(
+            base_dir, ORIGINAL_DIR, os.path.basename(args.input_mesh)
+        )
+        shutil.copy2(args.input_mesh, original_dest)
+
+        # Use normalized mesh for rendering comparison
+        args.input_mesh = normalized_mesh
+
     specs_filename = core.find_specs(args.experiment_directory)
     specs = json.load(open(specs_filename))
     args.experiment_directory = os.path.dirname(specs_filename)
@@ -494,12 +610,19 @@ if __name__ == "__main__":
     else:
         code = core.loader(args.output_code)
 
-    mesh_path_list = [
-        os.path.splitext(args.output_meshes)[0]
-        + str(shape_idx)
-        + os.path.splitext(args.output_meshes)[-1]
-        for shape_idx in range(3)
-    ]
+    if base_dir is not None:
+        mesh_path_list = [
+            os.path.join(base_dir, MESH_NAME_MAP[shape_idx][0],
+                         MESH_NAME_MAP[shape_idx][1])
+            for shape_idx in range(3)
+        ]
+    else:
+        mesh_path_list = [
+            os.path.splitext(args.output_meshes)[0]
+            + str(shape_idx)
+            + os.path.splitext(args.output_meshes)[-1]
+            for shape_idx in range(3)
+        ]
 
     # Reconstruct the meshes
     mesh_list = []
@@ -531,34 +654,43 @@ if __name__ == "__main__":
     num_renders = DURATION * FRAME_RATE
 
     if mesh_list[2] is not None:
-        gt_mesh = core.loader(args.input_mesh)
-        gt_mesh.fix_normals()
-        if args.gif:
-            core.saver(
-                f_out=os.path.splitext(args.output_meshes)[0] + "_f_r.gif",
-                data=core.create_gif_rot(
-                    [
-                        core.colorize_mesh_from_index_auto(gt_mesh, 1),
-                        core.colorize_mesh_from_index_auto(mesh_list[2], 2),
-                    ],
-                    num_renders=num_renders,
-                    resolution=RESOLUTION,
-                    zoom=ZOOM,
-                    bg_color=255,
-                ),
-                loop=0,
-                duration=(1 / num_renders) * DURATION * 1000,
-            )
-        else:
-            core.saver(
-                f_out=os.path.splitext(args.output_meshes)[0] + "_f_r.png",
-                data=core.render_mesh(
-                    [
-                        core.colorize_mesh_from_index_auto(gt_mesh, 1),
-                        core.colorize_mesh_from_index_auto(mesh_list[2], 2),
-                    ],
-                    resolution=RESOLUTION,
-                    ztrans=ZOOM,
-                    bg_color=255,
-                ),
-            )
+        try:
+            gt_mesh = core.loader(args.input_mesh)
+            gt_mesh.fix_normals()
+            if base_dir is not None:
+                gif_out = os.path.join(base_dir, COMPARISON_GIF_NAME)
+                png_out = os.path.join(base_dir, COMPARISON_PNG_NAME)
+            else:
+                gif_out = os.path.splitext(args.output_meshes)[0] + "_f_r.gif"
+                png_out = os.path.splitext(args.output_meshes)[0] + "_f_r.png"
+            if args.gif:
+                core.saver(
+                    f_out=gif_out,
+                    data=core.create_gif_rot(
+                        [
+                            core.colorize_mesh_from_index_auto(gt_mesh, 1),
+                            core.colorize_mesh_from_index_auto(mesh_list[2], 2),
+                        ],
+                        num_renders=num_renders,
+                        resolution=RESOLUTION,
+                        zoom=ZOOM,
+                        bg_color=255,
+                    ),
+                    loop=0,
+                    duration=(1 / num_renders) * DURATION * 1000,
+                )
+            else:
+                core.saver(
+                    f_out=png_out,
+                    data=core.render_mesh(
+                        [
+                            core.colorize_mesh_from_index_auto(gt_mesh, 1),
+                            core.colorize_mesh_from_index_auto(mesh_list[2], 2),
+                        ],
+                        resolution=RESOLUTION,
+                        ztrans=ZOOM,
+                        bg_color=255,
+                    ),
+                )
+        except Exception as e:
+            logging.warning("Could not render comparison image: %s", e)

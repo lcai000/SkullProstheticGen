@@ -5,7 +5,10 @@ import logging
 import trimesh
 import numpy as np
 
-from libmesh import check_mesh_contains
+try:
+    from libmesh import check_mesh_contains
+except ImportError:
+    check_mesh_contains = None
 
 import processor.errors as errors
 import processor.process_sample as sampler
@@ -25,7 +28,11 @@ def occupancies_uniform(
     points = sampler.uniform_sample_points(dim=dim, padding=padding)
 
     # Get occupancies
-    occupancies = check_mesh_contains(mesh, points)
+    occupancies = (
+        check_mesh_contains(mesh, points)
+        if check_mesh_contains is not None
+        else mesh.contains(points)
+    )
     logging.debug(
         "Mesh had {}/{} interior points".format(
             occupancies.astype(int).sum(), occupancies.shape[0]

@@ -135,6 +135,123 @@ python data/scripts/rotate.py \
 The script compares the original orientation with 180-degree rotations around
 each principal axis and keeps the lowest-distance result.
 
+Stage the normalized skulls for the legacy DeepJoin preprocessing pipeline:
+
+```bash
+python data/scripts/prepare_skull_dataset.py \
+  -i data/files/skulls/normalized \
+  -o data/files/skulls/dataset
+```
+
+This creates the ShapeNet-style layout expected by the fracturing code, plus
+`skulls_split.json` and `manifest.json`. The split is by skull, not by fracture.
+The `manifest.json` file also reports which source meshes are not watertight.
+
+The staged structure should look like this:
+
+```text
+dataset/
+└── skulls/
+    └── 0000_skull_name/
+        └── models/
+            └── model_normalized.obj
+```
+
+The four-digit prefix is an instance ID. Repair the non-watertight meshes before
+fracturing; this writes `model_waterproofed.obj` beside the normalized source:
+
+For a lower-memory rough model, simplify the normalized meshes into a separate
+dataset before repairing or fracturing them:
+
+```bash
+pip install fast-simplification
+python data/scripts/simplify_skull_dataset.py \
+  -i data/files/skulls/dataset \
+  -o data/files/skulls/dataset_simplified \
+  --target_faces 50000
+```
+
+Then use `data/files/skulls/dataset_simplified` as the pipeline dataset:
+
+```bash
+python data/scripts/watertight.py \
+  -i data/files/skulls/dataset_simplified \
+  --overwrite
+```
+
+Review `data/files/skulls/dataset_simplified/watertight_report.json` and inspect repaired
+meshes before continuing. The repair script never overwrites
+`model_normalized.obj`.
+
+From the repository's `fracturing` directory, run the existing preprocessing
+stages against the staged dataset in this order:
+
+```bash
+python -m processor.process "$PWD/../data/files/skulls/dataset" \
+  "$PWD/../data/files/skulls/dataset/skulls_split.json" \
+  process_waterproof2 -t 1
+python -m processor.process "$PWD/../data/files/skulls/dataset" \
+  "$PWD/../data/files/skulls/dataset/skulls_split.json" \
+  process_normalize -t 1
+python -m processor.process "$PWD/../data/files/skulls/dataset" \
+  "$PWD/../data/files/skulls/dataset/skulls_split.json" \
+  process_break --breaks 5 -t 1
+python -m processor.process "$PWD/../data/files/skulls/dataset" \
+  "$PWD/../data/files/skulls/dataset/skulls_split.json" \
+  process_sample -b 5 -t 1
+python -m processor.process "$PWD/../data/files/skulls/dataset" \
+  "$PWD/../data/files/skulls/dataset/skulls_split.json" \
+  process_sdf2 -b 5 -t 1
+python -m processor.process "$PWD/../data/files/skulls/dataset" \
+  "$PWD/../data/files/skulls/dataset/skulls_split.json" \
+  process_spline -b 5 -t 1
+```
+
+The preprocessing commands may require the optional native dependencies
+described in `fracturing/README.md`. After these stages, build the train/val/test
+pickle files with `deepjoin/scripts/build.sh`, then create a skull-specific
+`specs.json` before starting training. Do not use the mug checkpoint.
+
+The complete preparation and training setup can be run with:
+
+```bash
+pip install manifold3d
+python data/scripts/run_skull_pipeline.py
+```
+
+For the simplified dataset, pass its directory explicitly:
+
+```bash
+python data/scripts/run_skull_pipeline.py \
+  --dataset_dir data/files/skulls/dataset_simplified \
+  --sdf_surface_points 500000
+```
+
+This runs repair, preprocessing, fracture generation, data packaging, and
+creates `deepjoin/experiments/skulls/specs.json`. It does not start training by
+default. Add `--train` only after reviewing the generated data and confirming
+that CUDA is available:
+
+```bash
+python data/scripts/run_skull_pipeline.py --train
+```
+
+Use `--overwrite` to regenerate existing stages. The default is five fractures
+per skull, one preprocessing thread, and one million SDF surface points per
+mesh. Lower the SDF memory use further with, for example,
+`--sdf_surface_points 500000`.
+
+For five fractures per skull:
+
+```bash
+cd deepjoin
+./scripts/build.sh \
+  ../data/files/skulls/dataset \
+  ../data/files/skulls/dataset/skulls_split.json \
+  ../data/files/skulls/dataset/skulls \
+  5
+```
+
 ## Training and Data Preparation
 
 The original DeepJoin training and ShapeNet preprocessing code remains under

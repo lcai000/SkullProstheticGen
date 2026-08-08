@@ -9,17 +9,32 @@ from scipy.spatial import cKDTree as KDTree
 try:
     from libmesh import check_mesh_contains
 except ImportError:
-    pass
+    check_mesh_contains = None
 
 import processor.process_sample as sampler
 import processor.errors as errors
 import processor.logger as logger
 
+DEFAULT_SURFACE_POINTS = int(os.getenv("DEEPJOIN_SDF_SURFACE_POINTS", "1000000"))
+CONTAINMENT_CHUNK_SIZE = 50000
+
+
+def mesh_contains(mesh, points):
+    """Return an inside mask using libmesh or Trimesh as a fallback."""
+    results = []
+    for start in range(0, len(points), CONTAINMENT_CHUNK_SIZE):
+        chunk = points[start : start + CONTAINMENT_CHUNK_SIZE]
+        if check_mesh_contains is not None:
+            results.append(check_mesh_contains(mesh, chunk))
+        else:
+            results.append(mesh.contains(chunk))
+    return np.concatenate(results) if results else np.empty(0, dtype=bool)
+
 
 def compute_sdf(
     mesh,
     points,
-    surface_points=10000000,
+    surface_points=DEFAULT_SURFACE_POINTS,
     compute_sign=True,
     fix_normals=True,
     return_normals=False,
@@ -61,7 +76,7 @@ def compute_sdf(
     if compute_sign:
         logging.debug("Computing sign")
         t0 = time.time()
-        sign = check_mesh_contains(mesh, points).astype(int)
+        sign = mesh_contains(mesh, points).astype(int)
         sdf[sign == 1] = -np.abs(sdf[sign == 1])
         sdf[sign != 1] = np.abs(sdf[sign != 1])
         logging.debug("OCC computation took {} seconds".format(time.time() - t0))
@@ -157,6 +172,7 @@ def process(
                 f_out=f_out,
                 f_samp=f_samp,
                 n_points=500000,
+                surface_points=DEFAULT_SURFACE_POINTS,
                 uniform_ratio=0.5,
                 padding=0.1,
                 sigma=0.01,
@@ -177,6 +193,7 @@ def process(
                 f_out=f_out,
                 f_samp=f_samp,
                 n_points=500000,
+                surface_points=DEFAULT_SURFACE_POINTS,
                 uniform_ratio=0.5,
                 padding=0.1,
                 sigma=0.01,
@@ -197,6 +214,7 @@ def process(
                 f_out=f_out,
                 f_samp=f_samp,
                 n_points=500000,
+                surface_points=DEFAULT_SURFACE_POINTS,
                 uniform_ratio=0.5,
                 padding=0.1,
                 sigma=0.01,
@@ -251,6 +269,12 @@ if __name__ == "__main__":
         help="Total number of sample points.",
     )
     parser.add_argument(
+        "--surface_points",
+        type=int,
+        default=DEFAULT_SURFACE_POINTS,
+        help="Surface points used for the approximate SDF (lower uses less RAM).",
+    )
+    parser.add_argument(
         "--padding",
         "-p",
         type=float,
@@ -274,6 +298,7 @@ if __name__ == "__main__":
         f_out=args.output,
         f_samp=args.samples,
         n_points=args.n_points,
+        surface_points=args.surface_points,
         uniform_ratio=args.uniform,
         padding=args.padding,
         sigma=args.sigma,

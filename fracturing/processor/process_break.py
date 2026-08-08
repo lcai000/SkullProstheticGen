@@ -3,45 +3,51 @@ import logging
 
 import trimesh
 import numpy as np
+import pymeshfix
+from trimesh import boolean
 from scipy.spatial import cKDTree as KDTree
-
-try:
-    import pymesh
-except ImportError:
-    pass
 
 import processor.errors as errors
 import processor.logger as logger
 
 
-def pymesh2trimesh(m):
-    return trimesh.Trimesh(m.vertices, m.faces)
-
-
-def trimesh2pymesh(m):
-    return pymesh.form_mesh(m.vertices, m.faces)
-
-
 def repair_self_intersection(m):
-    m = trimesh2pymesh(m)
+    """Repair a fractured output without relying on the obsolete PyMesh API."""
+    m = m.copy()
+    faces = np.asarray(m.faces)
+    if len(faces):
+        edge_a = m.vertices[faces[:, 1]] - m.vertices[faces[:, 0]]
+        edge_b = m.vertices[faces[:, 2]] - m.vertices[faces[:, 0]]
+        nondegenerate = np.linalg.norm(np.cross(edge_a, edge_b), axis=1) > 1e-12
+        _, unique_indices = np.unique(np.sort(faces, axis=1), axis=0, return_index=True)
+        unique = np.zeros(len(faces), dtype=bool)
+        unique[unique_indices] = True
+        m.update_faces(nondegenerate & unique)
+    m.remove_unreferenced_vertices()
+    m.fill_holes()
+    m.fix_normals()
+    if m.is_watertight:
+        return m
 
-    m, _ = pymesh.remove_degenerated_triangles(m)
-    mt = pymesh2trimesh(m)
-    if mt.is_watertight:
-        return mt
-
-    m, _ = pymesh.remove_duplicated_vertices(m)
-    mt = pymesh2trimesh(m)
-    if mt.is_watertight:
-        return mt
-
-    m, _ = pymesh.remove_duplicated_faces(m)
-    mt = pymesh2trimesh(m)
-    if mt.is_watertight:
-        return mt
-
-    m = pymesh.resolve_self_intersection(m)
-    return pymesh2trimesh(m)
+    fixer = pymeshfix.MeshFix(m.vertices, m.faces)
+    fixer.repair(joincomp=True, remove_smallest_components=False)
+    if hasattr(fixer, "return_arrays"):
+        vertices, faces = fixer.return_arrays()
+    else:
+        vertices = next(
+            getattr(fixer, name, None)
+            for name in ("v", "points", "vertices")
+            if getattr(fixer, name, None) is not None
+        )
+        faces = next(
+            getattr(fixer, name, None)
+            for name in ("f", "faces", "triangles")
+            if getattr(fixer, name, None) is not None
+        )
+    repaired = trimesh.Trimesh(vertices, faces, process=True)
+    repaired.remove_unreferenced_vertices()
+    repaired.fix_normals()
+    return repaired
 
 
 def paint_mesh(mesh_from, mesh_to, vertex_inds):
@@ -103,27 +109,20 @@ def break_mesh(
     tool_type = replicator.setdefault("tool_type", np.random.randint(1, high=5))
     tool_type = 1
     if tool_type == 1:
-        tool = pymesh.generate_box_mesh(
-            box_min=[-0.5, -0.5, -0.5], box_max=[0.5, 0.5, 0.5], subdiv_order=6
-        )
+        tool = trimesh.creation.box(extents=[1.0, 1.0, 1.0])
     else:
-        if tool_type == 2:
-            tool = pymesh.generate_icosphere(0.5, [0.0, 0.0, 0.0], refinement_order=0)
-        elif tool_type == 3:
-            tool = pymesh.generate_icosphere(0.5, [0.0, 0.0, 0.0], refinement_order=1)
-        elif tool_type == 4:
-            tool = pymesh.generate_icosphere(0.5, [0.0, 0.0, 0.0], refinement_order=2)
+        tool = trimesh.creation.icosphere(
+            subdivisions=tool_type - 2, radius=0.5
+        )
 
         # Disjoint the vertices so that the icosphere isn't regular
         random_disjoint = replicator.setdefault(
             "random_disjoint", np.random.random(tool.vertices.shape)
         )
-        tool = pymesh.form_mesh(
-            tool.vertices + (random_disjoint * (0.1) - (0.1 / 2)), tool.faces
+        tool = trimesh.Trimesh(
+            vertices=tool.vertices + (random_disjoint * (0.1) - (0.1 / 2)),
+            faces=tool.faces,
         )
-
-        # Subdivide the mesh
-        tool, __ = pymesh.split_long_edges(tool, noise * 5)
     vertices = tool.vertices
 
     # Offset the tool so that the break is roughly in the center
@@ -160,11 +159,9 @@ def break_mesh(
     vertices += np.apply_along_axis(warp, 1, vertices)
 
     # Break
-    tool = pymesh.form_mesh(vertices, tool.faces)
-    broken = pymesh.boolean(mesh, tool, "difference")
-    restoration = pymesh.boolean(
-        mesh, pymesh.form_mesh(vertices, tool.faces), "intersection"
-    )
+    tool = trimesh.Trimesh(vertices=vertices, faces=tool.faces, process=True)
+    broken = boolean.difference([mesh, tool], engine="manifold")
+    restoration = boolean.intersection([mesh, tool], engine="manifold")
     if return_tool:
         return broken, restoration, replicator, tool
     return broken, restoration, replicator
@@ -198,10 +195,10 @@ def breaker(
 
     # Load the mesh
     tri_mesh_in = trimesh.load(f_in)
-    mesh_in = pymesh.form_mesh(tri_mesh_in.vertices, tri_mesh_in.faces)
+    mesh_in = tri_mesh_in
 
     # Make sure mesh is closed
-    if (not mesh_in.is_manifold()) or (not mesh_in.is_closed()):
+    if not mesh_in.is_watertight:
         raise errors.MeshNotClosedError
 
     num_test_components = num_components
@@ -225,8 +222,8 @@ def breaker(
             amount_removed_sa = compute_break_percent(
                 rmesh_out, mesh_in, method="surface_area"
             )
-            mesh_num_components = mesh_out.num_surface_components
-            rmesh_num_components = rmesh_out.num_surface_components
+            mesh_num_components = len(mesh_out.split(only_watertight=False))
+            rmesh_num_components = len(rmesh_out.split(only_watertight=False))
 
             # trimesh.Trimesh(mesh_tool.vertices, mesh_tool.faces).export("tool_{}.obj".format(itr))
 
@@ -305,10 +302,8 @@ def breaker(
 
             # This shouldn't happen
             elif (
-                (not mesh_out.is_manifold())
-                or (not mesh_out.is_closed())
-                or (not rmesh_out.is_manifold())
-                or (not rmesh_out.is_closed())
+                (not mesh_out.is_watertight)
+                or (not rmesh_out.is_watertight)
             ):
                 cur_retry += 1
                 logging.debug("Mesh validation failed, result is not waterproof")
@@ -435,7 +430,12 @@ def process(
                 num_components = None
                 break_func = breaker
 
-        if os.path.exists(f_in) and (not os.path.exists(f_out) or overwrite):
+        required_outputs = [f_out, f_res]
+        if f_tool:
+            required_outputs.append(f_tool)
+        if os.path.exists(f_in) and (
+            overwrite or not all(os.path.exists(path) for path in required_outputs)
+        ):
             executor.graceful_submit(
                 break_func,
                 f_in=f_in,

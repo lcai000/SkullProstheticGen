@@ -60,3 +60,4 @@ wrapt==1.14.1
 wslink==1.6.6
 yarl==1.7.2
 zope.interface==5.4.0
+rtree

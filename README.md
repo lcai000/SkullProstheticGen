@@ -1,13 +1,126 @@
-# DeepJoin
-Code for "DeepJoin: Learning a Joint Occupancy, Signed Distance, and Normal Field Function for Shape Repair." \
-[[arXiv](https://arxiv.org/abs/2211.12400)] Published at SIGGRAPH Asia 2022.
+# Skull Prosthetic Generator
 
-| <img src="assets/three_shapes_bef2.gif" alt="example1" width="300"/> | <img src="assets/three_shapes_aft2.gif" alt="example1" width="300"/> |
-| :-: | :-: |
-| Input | Output |
+This project is an early-stage skull prosthetics generator built on
+[DeepJoin](https://github.com/Terascale-All-sensing-Research-Studio/DeepJoin).
+DeepJoin learns a joint occupancy, signed-distance, and normal-field
+representation for repairing a fractured 3D shape. The current repository
+contains the original cup-repair demo and initial skull mesh data; a trained
+skull-specific model and skull inference workflow have not been added yet.
 
-If you find our work helpful please cite us:
+## Current Status
+
+- The cup demo is the supported end-to-end workflow.
+- Skull meshes are currently input data only.
+- A DeepJoin model is not zero-shot: a trained experiment is required for
+  each object category, including skulls.
+- The existing cup experiment is stored locally under
+  `deepjoin/experiments/mugs`. Because experiment files are ignored by Git,
+  a fresh checkout needs that experiment copied in separately.
+
+## Setup
+
+See [`docs/SETUP.md`](docs/SETUP.md) for the complete setup instructions.
+The short version is:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements-demo.txt
+source setup.sh
 ```
+
+`setup.sh` activates the repository virtual environment and configures the
+local Python modules. It no longer contains a machine-specific absolute path.
+
+`requirements-demo.txt` is the recommended dependency set for cup inference.
+The older, fully pinned `requirements.txt` is retained for the original
+DeepJoin training/data-preparation environment. Use Python 3.10 or 3.11 with
+that legacy file if you need to reproduce training. Do not mix packages from
+another virtual environment with this project.
+
+## Cup Demo
+
+Once setup is complete, run the bundled fractured-cup example with the default
+settings from the project root:
+
+```bash
+./run.sh -i example_files/fractured_mug.obj
+```
+
+The default experiment is
+`deepjoin/experiments/mugs/specs.json`, and the default checkpoint is epoch
+`2000`. To use another experiment:
+
+```bash
+./run.sh \
+  -i path/to/fractured_mesh.obj \
+  -e path/to/experiment/specs.json \
+  -o path/to/output \
+  -n 1600
+```
+
+Run `./run.sh -h` for all options. Preprocessing is performed automatically:
+the input is normalized, sampled, and converted to SDF data before latent-code
+optimization and mesh reconstruction.
+
+For the default cup input, results are written to:
+
+```text
+output/fractured_mug/
+├── original/                   copied input mesh
+├── fixed/joined.obj           complete reconstructed shape
+├── fixed/predicted_original.obj
+├── fixed/fix.obj              predicted restoration/prosthetic portion
+├── debug/                      normalized mesh, samples, SDF, and latent code
+└── comparison.gif              fractured input and predicted restoration
+```
+
+The default run uses the faster, lower-quality preview settings:
+
+```bash
+./run.sh -i example_files/fractured_mug.obj -n 400 -s 4000 -r 128 -p
+```
+
+Use `-n` first: it is the strongest quality/speed tradeoff. `-s` reduces the
+number of SDF samples per iteration, `-r` lowers mesh detail, and `-p` skips
+the comparison render.
+
+The reconstruction is an ML output and must be inspected for geometry quality
+before fabrication or clinical use.
+
+## Mesh Conversion
+
+The initial skull data includes STL and 3MF files. Convert supported meshes to
+OBJ before using a mesh as a DeepJoin input:
+
+```bash
+python data/scripts/convert_to_obj.py data/skulls
+```
+
+Converted files are placed in `data/skulls/converted_obj/` by default. The
+converter supports STL, 3MF, PLY, OFF, GLTF, GLB, and DAE files. Existing OBJ
+files are not reconverted.
+
+This conversion step does not create a skull prosthesis. A skull experiment,
+training dataset, and model checkpoint are still required.
+
+## Training and Data Preparation
+
+The original DeepJoin training and ShapeNet preprocessing code remains under
+`deepjoin/` and `fracturing/`. It is not required to run the bundled cup
+inference demo when the mug experiment is available.
+
+For the legacy research workflow, start with [`fracturing/README.md`](fracturing/README.md).
+That workflow requires ShapeNet, Linux-oriented PyMesh dependencies, and a
+trained category-specific experiment. Training is run from `deepjoin` with an
+experiment directory containing `specs.json`.
+
+## DeepJoin Citation
+
+If you use the underlying method, cite:
+
+```bibtex
 @article{lamb2022deepjoin,
   title={DeepJoin: Learning a Joint Occupancy, Signed Distance, and Normal Field Function for Shape Repair},
   author={Lamb, Nikolas and Banerjee, Sean and Banerjee, Natasha Kholgade},
@@ -19,86 +132,3 @@ If you find our work helpful please cite us:
   publisher={ACM New York, NY, USA}
 }
 ```
-
-## Installation
-
-Code tested using Ubutnu 18.04 and python 3.8.0.
-Note that you need to have the following apt dependencies installed. 
-```bash
-sudo apt install python3.8-distutils python3.8-dev libgl1 libglew-dev freeglut3-dev
-```
-
-Clone the repo.
-```bash
-https://github.com/Terascale-All-sensing-Research-Studio/DeepJoin.git
-cd DeepJoin
-```
-
-We recommend using virtualenv. The following snippet will create a new virtual environment, activate it, and install deps.
-```bash
-sudo apt-get install virtualenv && \
-virtualenv -p python3.8 env && \
-source env/bin/activate && \
-pip install -r requirements.txt && \
-./install.sh && \
-source setup.sh
-```
-Issues with compiling pyrender are typically solved by upgrading cython: `pip install --upgrade cython`.
-
-If you want to run the fracturing and sampling code, you'll need to install pymesh dependencies:
-```
-./install_pymesh.sh
-```
-
-## Quickstart Inference
-
-If you just want to try out inference, run the following script with the example file. This will infer a restoration and create a gif.
-```
-cd deepjoin
-./scripts/infer_quick.sh experiments/mugs/specs.json ../example_files/fractured_mug.obj
-```
-
-You should get a gif that looks like this one! \
-<img src="assets/example_mug.gif" alt="example1" width="200"/>
-
-## Data Preparation
-
-See `fracturing/README.md`.
-
-## Training
-
-Navigate into the `deepjoin` directory.
-```
-cd deepjoin
-```
-
-Each experiment needs a corresponding directory with a "specs.json" file. You can find an example at `deepjoin/experiments/mugs`.
-
-To train, run the training python script with the path to an experiment directory.
-```
-python python/train.py -e experiments/mugs
-```
-
-## Inference
-
-Navigate into the `deepjoin` directory.
-```
-cd deepjoin
-```
-
-Inference (and related operations) is done in four steps:
-
-1) Infer latent codes. 
-2) Reconstruct meshes. 
-3) Generate renders. 
-4) Evaluate meshes.
-
-
-Each experiment needs a corresponding directory with a "specs.json" file. You can find an example at `deepjoin/experiments/mugs`.
-
-To infer:
-```
-./scripts/infer.sh experiments/mugs
-```
-
-Data is saved in the experiment directory passed to the reconstruction script, under a `Reconstructions` subdirectory. For example, results for the mugs example will be stored in `deepjoin/experiments/mugs/Reconstructions/ours/`. Meshes are stored in the `Meshes` subdirectory. A render of all the results is stored in the top-level reconstruction directory. 

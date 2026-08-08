@@ -1,4 +1,12 @@
-# data-prep
+# DeepJoin Data Preparation (Legacy)
+
+This directory documents the optional ShapeNet preprocessing and training
+workflow. It is not required for the bundled cup inference demo; start with
+the repository [setup and demo guide](../docs/SETUP.md) for that workflow.
+
+The scripts below are primarily Linux/Ubuntu-oriented and require additional
+PyMesh system dependencies. They are retained for training category-specific
+DeepJoin models, not for the current skull data import work.
 
 Make sure you've created and activated the python virtual environment. Then install pymesh.
 ```

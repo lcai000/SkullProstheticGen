@@ -350,6 +350,12 @@ if __name__ == "__main__":
         help="Number of samples to use.",
     )
     arg_parser.add_argument(
+        "--mesh_resolution",
+        default=256,
+        type=int,
+        help="Resolution per axis used for mesh extraction.",
+    )
+    arg_parser.add_argument(
         "--eq_warmup",
         default=1,
         type=float,
@@ -408,6 +414,12 @@ if __name__ == "__main__":
         action="store_true",
         default=False,
         help="",
+    )
+    arg_parser.add_argument(
+        "--skip_render",
+        action="store_true",
+        default=False,
+        help="Skip comparison image rendering.",
     )
     core.add_common_args(arg_parser)
     args = arg_parser.parse_args()
@@ -578,7 +590,7 @@ if __name__ == "__main__":
     ]
     lat_signiture = None
     mesh_kwargs = dict(
-        dims=[256, 256, 256],
+        dims=[args.mesh_resolution] * 3,
         level=0.0,
         gradient_direction="ascent",
         batch_size=2**14,
@@ -653,7 +665,7 @@ if __name__ == "__main__":
     ZOOM = 2.0
     num_renders = DURATION * FRAME_RATE
 
-    if mesh_list[2] is not None:
+    if mesh_list[2] is not None and not args.skip_render:
         try:
             gt_mesh = core.loader(args.input_mesh)
             gt_mesh.fix_normals()

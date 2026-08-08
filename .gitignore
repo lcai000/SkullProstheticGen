@@ -1,5 +1,8 @@
 # Virtual environmnet
-env
+venv
+
+# Environment variables
+*.env
 
 # 3rd party libraries
 libs

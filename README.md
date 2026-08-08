@@ -105,6 +105,36 @@ files are not reconverted.
 This conversion step does not create a skull prosthesis. A skull experiment,
 training dataset, and model checkpoint are still required.
 
+To prepare OBJ files for DeepJoin training, normalize and orient them into the
+unit-cube coordinate convention used by the sampler and SDF code. The script
+uses `MedicalScan_Skull_TN.obj` as the canonical direction:
+
+```bash
+python data/scripts/normalize_obj.py \
+  -i data/files/skulls/obj \
+  -o data/files/skulls/normalized \
+  --overwrite
+```
+
+The script writes new files to `data/files/skulls/normalized` and leaves the
+source OBJ files unchanged. It also writes `transforms.json`, which contains
+the center and scale needed to map normalized predictions back to the original
+skull dimensions.
+
+If a normalized mesh has the correct axes but is flipped by 180 degrees, use
+the reference-based correction script:
+
+```bash
+python data/scripts/rotate.py \
+  --reference data/files/skulls/normalized/MedicalScan_Skull_TN.obj \
+  --in-place \
+  "data/files/skulls/normalized/Natural+Skull+size.obj" \
+  "data/files/skulls/normalized/obj_1_real human skull.obj"
+```
+
+The script compares the original orientation with 180-degree rotations around
+each principal axis and keeps the lowest-distance result.
+
 ## Training and Data Preparation
 
 The original DeepJoin training and ShapeNet preprocessing code remains under

@@ -31,6 +31,12 @@ def convert_3d_files(input_dir: str, output_dir: str = None):
         if file_path.is_file() and file_path.suffix.lower() in SUPPORTED_EXTENSIONS:
             files_found += 1
             output_file = output_path / f"{file_path.stem}.obj"
+            # skip if already converted to obj
+            stem_name = file_path.stem
+            matching_files = list(output_path.glob(f"{stem_name}.*"))
+            if matching_files:
+                print("File already converted to .obj")
+                continue
 
             print(f"Converting [{file_path.suffix.upper()}] {file_path.name} -> {output_file.name}...")
 
@@ -56,7 +62,7 @@ def convert_3d_files(input_dir: str, output_dir: str = None):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Batch convert 3D mesh files (STL, 3MF, PLY, etc.) to OBJ.")
-    parser.add_argument("input_dir", type=str, help="Path to directory containing 3D files")
+    parser.add_argument("-i","--input_dir", type=str, help="Path to directory containing 3D files")
     parser.add_argument("-o", "--output_dir", type=str, default=None, help="Directory to save OBJ files (optional)")
 
     args = parser.parse_args()

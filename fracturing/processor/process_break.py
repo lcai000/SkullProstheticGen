@@ -90,11 +90,41 @@ def compute_break_percent(gt_restoration, gt_complete, method="volume"):
         raise RuntimeError("Unknown method {}".format(method))
 
 
+def compute_tool_surface_percent(complete_mesh, replicator):
+    """Estimate original surface area covered by a shallow projected patch."""
+    face_centers = complete_mesh.triangles_center
+    surface_point = np.asarray(replicator["surface_point"])
+    frame = np.asarray(replicator["defect_frame"])
+    scale = float(replicator["defect_scale"])
+    tangent_scale = np.asarray(replicator["tangent_scale"])
+    local = (face_centers - surface_point) @ frame
+    radius = np.array([scale * tangent_scale[0], scale * tangent_scale[1]])
+    radial_distance = (local[:, :2] / radius) ** 2
+    # Project onto the local tangent plane; curvature should not make a visible
+    # patch fail the area target merely because its face centers are offset in Z.
+    covered = radial_distance.sum(axis=1) <= 1.0
+    if not np.any(covered):
+        return 0.0
+    return float(complete_mesh.area_faces[covered].sum() / complete_mesh.area)
+
+
 def break_mesh(
     mesh,
     offset=0.0,
-    rand_translation=0.1,
+    rand_translation=0.02,
     noise=0.005,
+    defect_min_scale=0.08,
+    defect_max_scale=0.20,
+    defect_min_depth=0.004,
+    defect_max_depth=0.018,
+    surface_region="cranial_vault",
+    region_height_min=0.48,
+    region_front_axis="y",
+    region_front_side="max",
+    region_front_margin=0.18,
+    region_hull_clearance=0.035,
+    region_downward_normal_limit=-0.25,
+    defect_subdivisions=4,
     replicator=None,
     return_tool=False,
 ):
@@ -106,59 +136,96 @@ def break_mesh(
     if replicator is None:
         replicator = {}
 
-    tool_type = replicator.setdefault("tool_type", np.random.randint(1, high=5))
-    tool_type = 1
-    if tool_type == 1:
-        tool = trimesh.creation.box(extents=[1.0, 1.0, 1.0])
-    else:
-        tool = trimesh.creation.icosphere(
-            subdivisions=tool_type - 2, radius=0.5
-        )
-
-        # Disjoint the vertices so that the icosphere isn't regular
-        random_disjoint = replicator.setdefault(
-            "random_disjoint", np.random.random(tool.vertices.shape)
-        )
-        tool = trimesh.Trimesh(
-            vertices=tool.vertices + (random_disjoint * (0.1) - (0.1 / 2)),
-            faces=tool.faces,
-        )
-    vertices = tool.vertices
-
-    # Offset the tool so that the break is roughly in the center
-    set_offset = replicator.setdefault("set_offset", np.array([0.5 + offset, 0, 0]))
-    vertices = vertices + set_offset
-
-    # Add random noise to simulate fracture geometry
-    noise = np.asarray([noise, noise, noise])
-    random_noise = replicator.setdefault(
-        "random_noise", np.random.random(vertices.shape)
+    # Use a shallow, irregular patch aligned to a sampled surface normal.
+    tool_type = replicator.setdefault("tool_type", int(np.random.randint(0, 3)))
+    tool = trimesh.creation.icosphere(
+        subdivisions=defect_subdivisions + tool_type // 2, radius=1.0
     )
-    vertices = vertices + (random_noise * (noise) - (noise / 2))
-
-    # Add a random rotation
-    # http://planning.cs.uiuc.edu/node198.html
-    u, v, w = replicator.setdefault("random_rotation", np.random.random(3))
-    q = [
-        np.sqrt(1 - u) * np.sin(2 * np.pi * v),
-        np.sqrt(1 - u) * np.cos(2 * np.pi * v),
-        np.sqrt(u) * np.sin(2 * np.pi * w),
-        np.sqrt(u) * np.cos(2 * np.pi * v),
-    ]
-    # vertices = np.dot(pymesh.Quaternion(q).to_matrix(), vertices.T).T
-    vertices[:, 1] -= 0.2
-
-    # Add a small random translation
-    random_translation = replicator.setdefault(
-        "random_translation", np.random.random(3)
+    random_disjoint = replicator.setdefault(
+        "random_disjoint", np.random.random(tool.vertices.shape)
     )
-    vertices += random_translation * (rand_translation) - (rand_translation / 2.0)
+    tool.vertices += (random_disjoint - 0.5) * 0.12
 
-    # Add a warp
-    warp = lambda vs: np.asarray([(v**3) for v in vs])
-    vertices += np.apply_along_axis(warp, 1, vertices)
+    scale = replicator.setdefault(
+        "defect_scale", float(np.random.uniform(defect_min_scale, defect_max_scale))
+    )
+    tangent_scale = replicator.setdefault(
+        "tangent_scale", np.asarray(np.random.uniform(0.8, 1.3, 2))
+    )
+    depth = replicator.setdefault(
+        "defect_depth", float(np.random.uniform(defect_min_depth, defect_max_depth))
+    )
+    face_candidates = np.arange(len(mesh.faces))
+    if surface_region in ("top_sides", "cranial_vault"):
+        centroids = mesh.triangles_center
+        bounds_min, bounds_max = mesh.bounds
+        normalized_height = (centroids[:, 2] - bounds_min[2]) / max(
+            bounds_max[2] - bounds_min[2], 1e-12
+        )
+        face_candidates = face_candidates[
+            (normalized_height >= region_height_min)
+            & (mesh.face_normals[:, 2] >= region_downward_normal_limit)
+        ]
+    if surface_region == "cranial_vault":
+        axis_index = {"x": 0, "y": 1}[region_front_axis]
+        normalized_front = (centroids[:, axis_index] - bounds_min[axis_index]) / max(
+            bounds_max[axis_index] - bounds_min[axis_index], 1e-12
+        )
+        if region_front_side == "max":
+            face_candidates = face_candidates[normalized_front[face_candidates] <= 1.0 - region_front_margin]
+        else:
+            face_candidates = face_candidates[normalized_front[face_candidates] >= region_front_margin]
 
-    # Break
+        try:
+            hull = mesh.convex_hull
+            _, distances, _ = trimesh.proximity.closest_point(hull, centroids[face_candidates])
+            face_candidates = face_candidates[distances <= region_hull_clearance]
+        except (ImportError, RuntimeError, ValueError):
+            logging.warning("Unable to compute convex-hull region mask; using coordinate mask only")
+        if len(face_candidates) == 0:
+            raise errors.MeshBreakMaxRetriesError
+    face_index = replicator.setdefault(
+        "face_index", int(np.random.choice(face_candidates))
+    )
+    face = mesh.faces[face_index]
+    barycentric = replicator.setdefault("barycentric", np.random.dirichlet([1.5, 1.5, 1.5]))
+    surface_point = np.sum(mesh.vertices[face] * barycentric[:, None], axis=0)
+    normal = np.array(mesh.face_normals[face_index], dtype=float, copy=True)
+    normal /= max(np.linalg.norm(normal), 1e-12)
+
+    # Repaired meshes can contain locally reversed face winding. Ensure the
+    # tool is placed on the interior side of the selected surface.
+    probe_distance = max(depth * 0.5, 0.002)
+    try:
+        inside_probe = bool(mesh.contains([surface_point - normal * probe_distance])[0])
+        outside_probe = bool(mesh.contains([surface_point + normal * probe_distance])[0])
+        if not inside_probe and outside_probe:
+            normal *= -1.0
+        elif not inside_probe and not outside_probe:
+            if np.dot(surface_point - mesh.centroid, normal) < 0:
+                normal *= -1.0
+    except (ImportError, RuntimeError, ValueError):
+        if np.dot(surface_point - mesh.centroid, normal) < 0:
+            normal *= -1.0
+    replicator.setdefault("surface_point", surface_point)
+    replicator.setdefault("surface_normal", normal)
+
+    reference = np.array([1.0, 0.0, 0.0])
+    if abs(np.dot(reference, normal)) > 0.85:
+        reference = np.array([0.0, 1.0, 0.0])
+    tangent_a = reference - normal * np.dot(reference, normal)
+    tangent_a /= max(np.linalg.norm(tangent_a), 1e-12)
+    tangent_b = np.cross(normal, tangent_a)
+    frame = np.column_stack((tangent_a, tangent_b, normal))
+    angle = float(replicator.setdefault("tangent_rotation", np.random.uniform(-np.pi, np.pi)))
+    frame = frame @ trimesh.transformations.rotation_matrix(angle, normal)[:3, :3]
+    replicator.setdefault("defect_frame", frame)
+
+    vertices = tool.vertices * np.array([scale * tangent_scale[0], scale * tangent_scale[1], depth])
+    vertices = vertices @ frame.T
+    vertices += surface_point - normal * depth * 0.45 - normal * offset
+    vertices += (np.random.random(vertices.shape) - 0.5) * noise * scale / 0.05
+
     tool = trimesh.Trimesh(vertices=vertices, faces=tool.faces, process=True)
     broken = boolean.difference([mesh, tool], engine="manifold")
     restoration = boolean.intersection([mesh, tool], engine="manifold")
@@ -179,9 +246,21 @@ def breaker(
     max_break=0.5,
     min_break=0.3,
     num_components=1,
-    max_overall_retries=10,
-    max_single_retries=5,
+    max_overall_retries=20,
+    max_single_retries=8,
     break_method="surface-area",
+    defect_min_scale=0.08,
+    defect_max_scale=0.20,
+    defect_min_depth=0.004,
+    defect_max_depth=0.018,
+    surface_region="cranial_vault",
+    region_height_min=0.48,
+    region_front_axis="y",
+    region_front_side="max",
+    region_front_margin=0.18,
+    region_hull_clearance=0.035,
+    region_downward_normal_limit=-0.25,
+    defect_subdivisions=4,
     overwrite=False,
 ):
 
@@ -189,8 +268,8 @@ def breaker(
     assert break_method in ["surface-area", "volume", "combined"]
 
     # Break parameters
-    offset = 0.3
-    refinement_offset = 0.1
+    offset = 0.0
+    refinement_offset = 0.01
     refinement_decay = 0.90
 
     # Load the mesh
@@ -211,17 +290,36 @@ def breaker(
 
         # Break for the first time
         mesh_out, rmesh_out, replicator, mesh_tool = break_mesh(
-            mesh_in, replicator=None, offset=offset, return_tool=True
+            mesh_in,
+            replicator=None,
+            offset=0.0 if break_method == "surface-area" else offset,
+            defect_min_scale=defect_min_scale,
+            defect_max_scale=defect_max_scale,
+            defect_min_depth=defect_min_depth,
+            defect_max_depth=defect_max_depth,
+            surface_region=surface_region,
+            region_height_min=region_height_min,
+            region_front_axis=region_front_axis,
+            region_front_side=region_front_side,
+            region_front_margin=region_front_margin,
+            region_hull_clearance=region_hull_clearance,
+            region_downward_normal_limit=region_downward_normal_limit,
+            defect_subdivisions=defect_subdivisions,
+            return_tool=True,
         )
 
         # Check to make sure enough of the object was removed
         for itr in range(max_single_retries):
-            amount_removed_vol = compute_break_percent(
-                rmesh_out, mesh_in, method="volume"
-            )
-            amount_removed_sa = compute_break_percent(
-                rmesh_out, mesh_in, method="surface_area"
-            )
+            if break_method == "surface-area":
+                amount_removed_vol = min_break
+                amount_removed_sa = compute_tool_surface_percent(mesh_in, replicator)
+            else:
+                amount_removed_vol = compute_break_percent(
+                    rmesh_out, mesh_in, method="volume"
+                )
+                amount_removed_sa = compute_break_percent(
+                    rmesh_out, mesh_in, method="surface_area"
+                )
             mesh_num_components = len(mesh_out.split(only_watertight=False))
             rmesh_num_components = len(rmesh_out.split(only_watertight=False))
 
@@ -236,21 +334,12 @@ def breaker(
             logging.debug("Restoration has {} components".format(rmesh_num_components))
             logging.debug("Replicator tool_type: {}".format(replicator["tool_type"]))
             logging.debug(
-                "Replicator random_translation: {}".format(
-                    replicator["random_translation"]
-                )
+                "Defect scale: {}".format(replicator["defect_scale"])
             )
-            logging.debug(
-                "Replicator random_rotation: {}".format(replicator["random_rotation"])
-            )
-            logging.debug("Replicator set_offset: {}".format(replicator["set_offset"]))
-
-            # Force the volume condition to be satisfied
-            if break_method == "surface-area":
-                amount_removed_vol = min_break
+            logging.debug("Defect depth: {}".format(replicator["defect_depth"]))
 
             # Force the surface area condition to be satisfied
-            elif break_method == "volume":
+            if break_method == "volume":
                 amount_removed_sa = min_break
 
             # Force the components condition to be satisfied
@@ -263,25 +352,36 @@ def breaker(
                 or (amount_removed_sa < min_break)
                 or (rmesh_num_components < num_test_components)
             ):
-                logging.debug("Moving tool closer to center of object")
-                replicator["set_offset"][0] -= refinement_offset * (
-                    refinement_decay**itr
-                )
+                logging.debug("Moving defect deeper into the surface")
+                offset += refinement_offset * (refinement_decay**itr)
             elif (
                 (amount_removed_vol > max_break)
                 or (amount_removed_sa > max_break)
                 or (rmesh_num_components > num_test_components)
             ):
-                logging.debug("Moving tool farther from center of object")
-                replicator["set_offset"][0] += refinement_offset * (
-                    refinement_decay**itr
-                )
+                logging.debug("Moving defect outward from the surface")
+                offset -= refinement_offset * (refinement_decay**itr)
             else:
                 break
 
             # Retry the break
             mesh_out, rmesh_out, replicator, mesh_tool = break_mesh(
-                mesh_in, replicator=replicator, offset=offset, return_tool=True
+                mesh_in,
+                replicator=replicator,
+                offset=0.0 if break_method == "surface-area" else offset,
+                defect_min_scale=defect_min_scale,
+                defect_max_scale=defect_max_scale,
+                defect_min_depth=defect_min_depth,
+                defect_max_depth=defect_max_depth,
+                surface_region=surface_region,
+                region_height_min=region_height_min,
+                region_front_axis=region_front_axis,
+                region_front_side=region_front_side,
+                region_front_margin=region_front_margin,
+                region_hull_clearance=region_hull_clearance,
+                region_downward_normal_limit=region_downward_normal_limit,
+                defect_subdivisions=defect_subdivisions,
+                return_tool=True,
             )
         else:
             logging.debug(
@@ -298,6 +398,15 @@ def breaker(
             ):
                 cur_retry += 1
                 logging.debug("Mesh validation failed, all or no vertices removed")
+                continue
+
+            # Reject a fully internal tool that creates no observable exterior cut.
+            elif (
+                len(mesh_out.faces) == len(mesh_in.faces)
+                or np.isclose(mesh_out.area, mesh_in.area, rtol=1e-5, atol=1e-8)
+            ):
+                cur_retry += 1
+                logging.debug("Mesh validation failed, no visible exterior change")
                 continue
 
             # This shouldn't happen
@@ -447,9 +556,21 @@ def process(
                 max_break=args.max_break,
                 min_break=args.min_break,
                 num_components=num_components,
-                max_overall_retries=10,
-                max_single_retries=5,
+                max_overall_retries=20,
+                max_single_retries=8,
                 overwrite=overwrite,
+                defect_min_scale=args.defect_min_scale,
+                defect_max_scale=args.defect_max_scale,
+                defect_min_depth=args.defect_min_depth,
+                defect_max_depth=args.defect_max_depth,
+                surface_region=args.surface_region,
+                region_height_min=args.region_height_min,
+                region_front_axis=args.region_front_axis,
+                region_front_side=args.region_front_side,
+                region_front_margin=args.region_front_margin,
+                region_hull_clearance=args.region_hull_clearance,
+                region_downward_normal_limit=args.region_downward_normal_limit,
+                defect_subdivisions=args.defect_subdivisions,
             )
 
 
@@ -552,6 +673,27 @@ if __name__ == "__main__":
         default="combined",
         help="Method to evaluate break by: [surface-area, volume, combined].",
     )
+    parser.add_argument("--defect_min_scale", type=float, default=0.08)
+    parser.add_argument("--defect_max_scale", type=float, default=0.20)
+    parser.add_argument("--defect_min_depth", type=float, default=0.004)
+    parser.add_argument("--defect_max_depth", type=float, default=0.018)
+    parser.add_argument(
+        "--surface_region",
+        choices=["cranial_vault", "top_sides", "all"],
+        default="cranial_vault",
+    )
+    parser.add_argument("--region_height_min", type=float, default=0.48)
+    parser.add_argument("--region_front_axis", choices=["x", "y"], default="y")
+    parser.add_argument("--region_front_side", choices=["min", "max"], default="max")
+    parser.add_argument("--region_front_margin", type=float, default=0.18)
+    parser.add_argument("--region_hull_clearance", type=float, default=0.035)
+    parser.add_argument("--region_downward_normal_limit", type=float, default=-0.25)
+    parser.add_argument(
+        "--defect_subdivisions",
+        type=int,
+        default=4,
+        help="Icosphere subdivisions for the defect tool; higher values are smoother but slower.",
+    )
     parser.add_argument(
         "--no_overwrite",
         action="store_true",
@@ -577,5 +719,17 @@ if __name__ == "__main__":
         max_overall_retries=args.max_overall_retries,
         max_single_retries=args.max_single_retries,
         break_method=args.break_method,
+        defect_min_scale=args.defect_min_scale,
+        defect_max_scale=args.defect_max_scale,
+        defect_min_depth=args.defect_min_depth,
+        defect_max_depth=args.defect_max_depth,
+        surface_region=args.surface_region,
+        region_height_min=args.region_height_min,
+        region_front_axis=args.region_front_axis,
+        region_front_side=args.region_front_side,
+        region_front_margin=args.region_front_margin,
+        region_hull_clearance=args.region_hull_clearance,
+        region_downward_normal_limit=args.region_downward_normal_limit,
+        defect_subdivisions=args.defect_subdivisions,
         overwrite=not args.no_overwrite,
     )

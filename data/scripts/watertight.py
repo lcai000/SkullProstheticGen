@@ -1,4 +1,4 @@
-"""Repair staged skull meshes and write watertight copies."""
+"""Repair staged object meshes and write watertight copies."""
 
 import argparse
 import json
@@ -49,11 +49,11 @@ def repair_mesh(mesh):
     return repaired
 
 
-def repair_dataset(dataset_dir, overwrite=False):
+def repair_dataset(dataset_dir, category="objects", overwrite=False):
     root = Path(dataset_dir)
-    inputs = sorted(root.glob("skulls/*/models/model_normalized.obj"))
+    inputs = sorted(root.glob(f"{category}/*/models/model_normalized.obj"))
     if not inputs:
-        raise ValueError(f"no staged meshes found under {root / 'skulls'}")
+        raise ValueError(f"no staged meshes found under {root / category}")
 
     report = []
     for source in inputs:
@@ -98,9 +98,10 @@ def repair_dataset(dataset_dir, overwrite=False):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Repair staged skull meshes without changing model_normalized.obj."
+        description="Repair staged object meshes without changing model_normalized.obj."
     )
     parser.add_argument("-i", "--dataset_dir", required=True)
+    parser.add_argument("--category", default="objects")
     parser.add_argument("--overwrite", action="store_true")
     args = parser.parse_args()
-    repair_dataset(args.dataset_dir, args.overwrite)
+    repair_dataset(args.dataset_dir, args.category, args.overwrite)

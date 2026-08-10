@@ -1,4 +1,4 @@
-"""Stage normalized skull OBJs for the existing DeepJoin data pipeline."""
+"""Stage normalized object meshes for the DeepJoin data pipeline."""
 
 import argparse
 import json
@@ -10,16 +10,13 @@ from pathlib import Path
 import trimesh
 
 
-CLASS_ID = "skulls"
-
-
 def safe_instance_id(index, source):
     stem = source.stem.lower()
     stem = re.sub(r"[^a-z0-9]+", "_", stem).strip("_")
     return f"{index:04d}_{stem or 'mesh'}"
 
 
-def prepare_dataset(input_dir, output_dir, train_ratio, val_ratio, seed, overwrite):
+def prepare_dataset(input_dir, output_dir, category, train_ratio, val_ratio, seed, overwrite):
     input_path = Path(input_dir)
     output_path = Path(output_dir)
     if not input_path.is_dir():
@@ -38,7 +35,7 @@ def prepare_dataset(input_dir, output_dir, train_ratio, val_ratio, seed, overwri
             raise ValueError(f"mesh has no vertices: {source}")
 
         instance_id = safe_instance_id(index, source)
-        models_dir = output_path / CLASS_ID / instance_id / "models"
+        models_dir = output_path / category / instance_id / "models"
         models_dir.mkdir(parents=True, exist_ok=True)
         destination = models_dir / "model_normalized.obj"
         if destination.exists() and not overwrite:
@@ -49,7 +46,7 @@ def prepare_dataset(input_dir, output_dir, train_ratio, val_ratio, seed, overwri
         records.append(
             {
                 "source": source.name,
-                "class_id": CLASS_ID,
+                "class_id": category,
                 "instance_id": instance_id,
                 "normalized_path": str(destination.relative_to(output_path)),
                 "watertight": bool(mesh.is_watertight),
@@ -73,12 +70,12 @@ def prepare_dataset(input_dir, output_dir, train_ratio, val_ratio, seed, overwri
         "id_val_list": [[r["class_id"], r["instance_id"]] for r in val],
         "id_test_list": [[r["class_id"], r["instance_id"]] for r in test],
     }
-    (output_path / "skulls_split.json").write_text(json.dumps(split, indent=2) + "\n")
+    (output_path / "split.json").write_text(json.dumps(split, indent=2) + "\n")
     (output_path / "manifest.json").write_text(
         json.dumps(
             {
                 "input_dir": str(input_path),
-                "class_id": CLASS_ID,
+                "class_id": category,
                 "seed": seed,
                 "train_ratio": train_ratio,
                 "val_ratio": val_ratio,
@@ -89,9 +86,9 @@ def prepare_dataset(input_dir, output_dir, train_ratio, val_ratio, seed, overwri
         + "\n"
     )
 
-    print(f"Staged {len(records)} skulls in {output_path}")
+    print(f"Staged {len(records)} objects in {output_path}")
     print(f"Train: {len(train)}, validation: {len(val)}, test: {len(test)}")
-    print(f"Split: {output_path / 'skulls_split.json'}")
+    print(f"Split: {output_path / 'split.json'}")
     print(f"Manifest: {output_path / 'manifest.json'}")
     non_watertight = [r["source"] for r in records if not r["watertight"]]
     if non_watertight:
@@ -100,10 +97,11 @@ def prepare_dataset(input_dir, output_dir, train_ratio, val_ratio, seed, overwri
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Stage normalized skull OBJ files for DeepJoin preprocessing."
+        description="Stage normalized object OBJ files for DeepJoin preprocessing."
     )
     parser.add_argument("-i", "--input_dir", required=True)
     parser.add_argument("-o", "--output_dir", required=True)
+    parser.add_argument("--category", default="objects")
     parser.add_argument("--train_ratio", type=float, default=0.7)
     parser.add_argument("--val_ratio", type=float, default=0.15)
     parser.add_argument("--seed", type=int, default=42)
@@ -112,6 +110,7 @@ if __name__ == "__main__":
     prepare_dataset(
         args.input_dir,
         args.output_dir,
+        args.category,
         args.train_ratio,
         args.val_ratio,
         args.seed,

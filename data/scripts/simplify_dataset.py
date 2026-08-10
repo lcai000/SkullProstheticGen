@@ -1,4 +1,4 @@
-"""Decimate normalized skull meshes while preserving the dataset layout."""
+"""Decimate normalized object meshes while preserving the dataset layout."""
 
 import argparse
 import json
@@ -17,12 +17,12 @@ def simplify_mesh(mesh, target_faces):
         return mesh.simplify_quadric_decimation(target_faces)
 
 
-def simplify_dataset(input_dir, output_dir, target_faces, overwrite, in_place):
+def simplify_dataset(input_dir, output_dir, target_faces, overwrite, in_place, category):
     source_root = Path(input_dir)
     destination_root = source_root if in_place else Path(output_dir)
-    inputs = sorted(source_root.glob("skulls/*/models/model_normalized.obj"))
+    inputs = sorted(source_root.glob(f"{category}/*/models/model_normalized.obj"))
     if not inputs:
-        raise ValueError(f"no staged meshes found under {source_root / 'skulls'}")
+        raise ValueError(f"no staged meshes found under {source_root / category}")
     if in_place and output_dir is not None:
         raise ValueError("do not combine --in-place with --output_dir")
 
@@ -57,9 +57,10 @@ def simplify_dataset(input_dir, output_dir, target_faces, overwrite, in_place):
 
     if not in_place:
         destination_root.mkdir(parents=True, exist_ok=True)
-        for metadata in ("skulls_split.json", "manifest.json"):
+        for metadata in ("split.json", "manifest.json"):
             source_metadata = source_root / metadata
-            if source_metadata.exists():
+            destination_metadata = destination_root / metadata
+            if source_metadata.exists() and source_metadata.resolve() != destination_metadata.resolve():
                 shutil.copy2(source_metadata, destination_root / metadata)
 
     report_path = destination_root / "simplification_report.json"
@@ -72,11 +73,12 @@ def simplify_dataset(input_dir, output_dir, target_faces, overwrite, in_place):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Simplify normalized staged skull meshes."
+        description="Simplify normalized staged object meshes."
     )
     parser.add_argument("-i", "--input_dir", required=True)
     parser.add_argument("-o", "--output_dir", default=None)
     parser.add_argument("--target_faces", type=int, default=50000)
+    parser.add_argument("--category", default="objects")
     parser.add_argument("--overwrite", action="store_true")
     parser.add_argument(
         "--in-place", action="store_true", help="Replace input normalized meshes."
@@ -90,4 +92,5 @@ if __name__ == "__main__":
         args.target_faces,
         args.overwrite,
         args.in_place,
+        args.category,
     )

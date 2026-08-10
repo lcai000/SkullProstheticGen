@@ -342,6 +342,18 @@ if __name__ == "__main__":
         + "amount.",
     )
     parser.add_argument(
+        "--defect_min_scale", type=float, default=0.025,
+        help="Minimum tangent radius of a localized defect in normalized units.",
+    )
+    parser.add_argument(
+        "--defect_max_scale", type=float, default=0.075,
+        help="Maximum tangent radius of a localized defect in normalized units.",
+    )
+    parser.add_argument(
+        "--defect_max_depth", type=float, default=0.06,
+        help="Maximum inward depth of a localized defect in normalized units.",
+    )
+    parser.add_argument(
         "--outoforder",
         default=False,
         action="store_true",

@@ -2,141 +2,141 @@
   "target_faces": 50000,
   "meshes": [
     {
-      "mesh": "skulls/0000_human_skull/models/model_normalized.obj",
-      "faces_before": 500000,
+      "mesh": "objects/0000_human_skull/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24936,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0001_medicalscan_skull_tn/models/model_normalized.obj",
-      "faces_before": 1876176,
+      "mesh": "objects/0001_medicalscan_skull_tn/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24983,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0002_natural_skull_size/models/model_normalized.obj",
-      "faces_before": 677234,
+      "mesh": "objects/0002_natural_skull_size/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24994,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0003_skull_3/models/model_normalized.obj",
-      "faces_before": 1499892,
+      "mesh": "objects/0003_skull_3/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24934,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0004_skull/models/model_normalized.obj",
-      "faces_before": 149997,
+      "mesh": "objects/0004_skull/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24983,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0005_skull_real_size/models/model_normalized.obj",
-      "faces_before": 1542826,
+      "mesh": "objects/0005_skull_real_size/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24866,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0006_t3d_skull_orient/models/model_normalized.obj",
-      "faces_before": 148137,
+      "mesh": "objects/0006_t3d_skull_orient/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24961,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0007_obj_1_0_9_obj/models/model_normalized.obj",
-      "faces_before": 1999780,
+      "mesh": "objects/0007_obj_1_0_9_obj/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24986,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0008_obj_1_12140_skull_v3_l2_obj/models/model_normalized.obj",
-      "faces_before": 80016,
+      "mesh": "objects/0008_obj_1_12140_skull_v3_l2_obj/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 25054,
       "watertight_after": true
     },
     {
-      "mesh": "skulls/0009_obj_1_human_skull/models/model_normalized.obj",
-      "faces_before": 319580,
+      "mesh": "objects/0009_obj_1_human_skull/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24298,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0010_obj_1_skull_hinch_bambu/models/model_normalized.obj",
-      "faces_before": 718284,
+      "mesh": "objects/0010_obj_1_skull_hinch_bambu/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24985,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0011_obj_1_human_skull_0118164743_texture/models/model_normalized.obj",
-      "faces_before": 184639,
+      "mesh": "objects/0011_obj_1_human_skull_0118164743_texture/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24972,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0012_obj_1_quant_1/models/model_normalized.obj",
-      "faces_before": 500000,
+      "mesh": "objects/0012_obj_1_quant_1/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24946,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0013_obj_1_quant_1_a/models/model_normalized.obj",
-      "faces_before": 886914,
+      "mesh": "objects/0013_obj_1_quant_1_a/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24998,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0014_obj_1_real_human_skull/models/model_normalized.obj",
-      "faces_before": 867222,
+      "mesh": "objects/0014_obj_1_real_human_skull/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24927,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0015_obj_1/models/model_normalized.obj",
-      "faces_before": 414030,
+      "mesh": "objects/0015_obj_1/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24972,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0016_scull/models/model_normalized.obj",
-      "faces_before": 516816,
+      "mesh": "objects/0016_scull/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24996,
       "watertight_after": true
     },
     {
-      "mesh": "skulls/0017_single_color_2/models/model_normalized.obj",
-      "faces_before": 590944,
+      "mesh": "objects/0017_single_color_2/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24925,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0018_skull_1/models/model_normalized.obj",
-      "faces_before": 149997,
+      "mesh": "objects/0018_skull_1/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24983,
       "watertight_after": false
     },
     {
-      "mesh": "skulls/0019_skull_2/models/model_normalized.obj",
-      "faces_before": 149997,
+      "mesh": "objects/0019_skull_2/models/model_normalized.obj",
+      "faces_before": 50000,
       "faces_after": 50000,
       "vertices_after": 24983,
       "watertight_after": false

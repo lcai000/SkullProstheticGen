@@ -342,11 +342,11 @@ if __name__ == "__main__":
         + "amount.",
     )
     parser.add_argument(
-        "--defect_min_scale", type=float, default=0.025,
+        "--defect_min_scale", type=float, default=0.10,
         help="Minimum tangent radius of a localized defect in normalized units.",
     )
     parser.add_argument(
-        "--defect_max_scale", type=float, default=0.075,
+        "--defect_max_scale", type=float, default=0.40,
         help="Maximum tangent radius of a localized defect in normalized units.",
     )
     parser.add_argument(

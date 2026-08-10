@@ -105,6 +105,8 @@ def fracture(args):
             str(args.defect_min_depth),
             "--defect_max_depth",
             str(args.defect_max_depth),
+            "--defect_penetration",
+            str(args.defect_penetration),
             "--surface_region",
             args.surface_region,
             "--region_height_min",
@@ -115,12 +117,18 @@ def fracture(args):
             args.region_front_side,
             "--region_front_margin",
             str(args.region_front_margin),
+            "--region_front_normal_limit",
+            str(args.region_front_normal_limit),
             "--region_hull_clearance",
             str(args.region_hull_clearance),
             "--region_downward_normal_limit",
             str(args.region_downward_normal_limit),
             "--defect_subdivisions",
             str(args.defect_subdivisions),
+            "--defect_aspect_min",
+            str(args.defect_aspect_min),
+            "--defect_aspect_max",
+            str(args.defect_aspect_max),
             "--break_method",
             "surface-area",
         ),
@@ -229,18 +237,22 @@ def main():
     add_common(fracture_parser)
     fracture_parser.add_argument("--min_break", type=float, default=0.05)
     fracture_parser.add_argument("--max_break", type=float, default=0.10)
-    fracture_parser.add_argument("--defect_min_scale", type=float, default=0.08)
-    fracture_parser.add_argument("--defect_max_scale", type=float, default=0.20)
+    fracture_parser.add_argument("--defect_min_scale", type=float, default=0.10)
+    fracture_parser.add_argument("--defect_max_scale", type=float, default=0.40)
     fracture_parser.add_argument("--defect_min_depth", type=float, default=0.004)
     fracture_parser.add_argument("--defect_max_depth", type=float, default=0.018)
+    fracture_parser.add_argument("--defect_penetration", type=float, default=0.10)
     fracture_parser.add_argument("--surface_region", choices=["cranial_vault", "top_sides", "all"], default="cranial_vault")
-    fracture_parser.add_argument("--region_height_min", type=float, default=0.48)
+    fracture_parser.add_argument("--region_height_min", type=float, default=0.58)
     fracture_parser.add_argument("--region_front_axis", choices=["x", "y"], default="y")
-    fracture_parser.add_argument("--region_front_side", choices=["min", "max"], default="max")
-    fracture_parser.add_argument("--region_front_margin", type=float, default=0.18)
+    fracture_parser.add_argument("--region_front_side", choices=["min", "max"], default="min")
+    fracture_parser.add_argument("--region_front_margin", type=float, default=0.45)
+    fracture_parser.add_argument("--region_front_normal_limit", type=float, default=0.10)
     fracture_parser.add_argument("--region_hull_clearance", type=float, default=0.035)
-    fracture_parser.add_argument("--region_downward_normal_limit", type=float, default=-0.25)
-    fracture_parser.add_argument("--defect_subdivisions", type=int, default=4)
+    fracture_parser.add_argument("--region_downward_normal_limit", type=float, default=0.10)
+    fracture_parser.add_argument("--defect_subdivisions", type=int, default=5)
+    fracture_parser.add_argument("--defect_aspect_min", type=float, default=0.40)
+    fracture_parser.add_argument("--defect_aspect_max", type=float, default=1.00)
     fracture_parser.set_defaults(func=fracture)
     for name, operation in (("normalize", "process_normalize"), ("sample", "process_sample"), ("sdf", "process_sdf2"), ("spline", "process_spline")):
         stage_parser = subparsers.add_parser(name)

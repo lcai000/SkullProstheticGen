@@ -1,0 +1,3 @@
+# macOS cup inference dependencies.
+-r requirements-demo.txt
+# PyTorch selects the CPU/MPS-compatible wheel for the active macOS/Python setup.

@@ -790,7 +790,7 @@ def handsoff_waterproofer(
     verbose=False,
 ):
 
-    cmd = ["python " + os.path.abspath(__file__) + " " + f_in + " " + f_out]
+    cmd = [sys.executable, os.path.abspath(__file__), f_in, f_out]
 
     # Badness, but prevents segfault
     for arg, flag in zip(
@@ -822,24 +822,24 @@ def handsoff_waterproofer(
         ],
     ):
         if arg is not None:
-            cmd[0] += flag + " " + str(arg) + " "
+            cmd.extend([flag, str(arg)])
 
     if normalize:
-        cmd[0] += " --normalize"
+        cmd.append("--normalize")
 
     if verbose:
-        cmd[0] += " --debug"
+        cmd.append("--debug")
 
     if smooth:
-        cmd[0] += " --smooth"
+        cmd.append("--smooth")
 
     if not overwrite:
-        cmd[0] += " --no_overwrite"
+        cmd.append("--no_overwrite")
 
     logging.debug("Executing command in the shell: \n{}".format(cmd))
 
     # Call the pcl script
-    if subprocess.call(cmd, shell=True) != 0:
+    if subprocess.call(cmd) != 0:
         raise errors.MeshFusionError
 
 

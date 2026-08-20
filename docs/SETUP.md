@@ -21,7 +21,18 @@ Run these commands from the repository root:
 python3 -m venv venv
 source venv/bin/activate
 python -m pip install --upgrade pip setuptools wheel
-python -m pip install -r requirements-demo.txt
+```
+
+On Linux, install the shared demo dependencies with:
+
+```bash
+python -m pip install -r requirements-demo-linux.txt
+```
+
+On macOS, install them with:
+
+```bash
+python -m pip install -r requirements-demo-macos.txt
 ```
 
 Confirm that the important imports work:
@@ -84,7 +95,9 @@ missing.
 Run from the repository root:
 
 ```bash
-./run.sh -i example_files/fractured_mug.obj
+./run_linux.sh -i example_files/fractured_mug.obj  # Linux
+# or
+./run_macos.sh -i example_files/fractured_mug.obj  # macOS
 ```
 
 Useful options:
@@ -94,7 +107,7 @@ Useful options:
 -e FILE       experiment specs.json
 -o DIRECTORY  output root, default: ./output
 -n ITERATIONS latent optimization iterations, default: 1600
--s SAMPLES    SDF samples per optimization iteration, default: 8000
+-s SAMPLES    optimization samples per iteration, default: 4000
 -r RESOLUTION mesh extraction resolution per axis, default: 256
 -p            skip comparison image rendering
 -h            show help
@@ -106,7 +119,7 @@ samples, reconstructs three meshes, and renders a comparison GIF.
 For a faster preview, reduce the optimization work and mesh resolution:
 
 ```bash
-./run.sh -i example_files/fractured_mug.obj -n 400 -s 4000 -r 128 -p
+./run_linux.sh -i example_files/fractured_mug.obj -n 400 -s 4000 -r 128 -p
 ```
 
 The lower iteration count and sample count can reduce reconstruction quality;
@@ -125,6 +138,11 @@ output/fractured_mug/debug/sdf.npz
 output/fractured_mug/debug/code_test.pth
 output/fractured_mug/comparison.gif
 ```
+
+The OS-specific launchers use conservative preprocessing defaults. Override
+them with `DEEPJOIN_SAMPLE_POINTS`, `DEEPJOIN_SDF_SURFACE_POINTS`, or
+`DEEPJOIN_DEVICE=cpu|cuda|mps|auto` when needed. The `-s` option controls
+optimization samples; it does not control preprocessing memory.
 
 Use `-o` to keep generated files outside the repository:
 

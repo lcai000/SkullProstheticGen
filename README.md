@@ -26,7 +26,8 @@ The short version is:
 python3 -m venv venv
 source venv/bin/activate
 python -m pip install --upgrade pip setuptools wheel
-python -m pip install -r requirements-demo.txt
+python -m pip install -r requirements-demo-linux.txt  # Linux
+# or: python -m pip install -r requirements-demo-macos.txt  # macOS
 source setup.sh
 ```
 
@@ -45,7 +46,8 @@ Once setup is complete, run the bundled fractured-cup example with the default
 settings from the project root:
 
 ```bash
-./run.sh -i example_files/fractured_mug.obj
+./run_linux.sh -i example_files/fractured_mug.obj  # Linux
+# or: ./run_macos.sh -i example_files/fractured_mug.obj  # macOS
 ```
 
 The default experiment is
@@ -79,7 +81,7 @@ output/fractured_mug/
 The default run uses the faster, lower-quality preview settings:
 
 ```bash
-./run.sh -i example_files/fractured_mug.obj -n 400 -s 4000 -r 128 -p
+./run_linux.sh -i example_files/fractured_mug.obj -n 400 -s 4000 -r 128 -p
 ```
 
 Use `-n` first: it is the strongest quality/speed tradeoff. `-s` reduces the

@@ -1,10 +1,14 @@
-# !/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+PYTHON="${PYTHON:-$ROOT_DIR/venv/bin/python}"
 EXPERIMENT="$1"
 INPUT_FILE="$2"
-INPUT_DIR=`dirname $INPUT_FILE`
+INPUT_DIR="$(cd "$(dirname "$INPUT_FILE")" && pwd)"
 if [ ! -f "$INPUT_DIR"/model_normalized_oriented_scaled.obj ];
 then
-    python ../fracturing/processor/process_normalize.py \
+    "$PYTHON" "$ROOT_DIR/fracturing/processor/process_normalize.py" \
         "$INPUT_FILE" \
         "$INPUT_DIR"/model_normalized_oriented_scaled.obj \
         --skip_check \
@@ -12,14 +16,14 @@ then
 fi
 if [ ! -f "$INPUT_DIR"/pts.npz ];
 then
-python ../fracturing/processor/process_sample.py \
+        "$PYTHON" "$ROOT_DIR/fracturing/processor/process_sample.py" \
     "$INPUT_DIR"/model_normalized_oriented_scaled.obj \
     "$INPUT_DIR"/pts.npz \
     --debug
 fi
 if [ ! -f "$INPUT_DIR"/sdf.npz ];
 then
-python ../fracturing/processor/process_sdf2.py \
+    "$PYTHON" "$ROOT_DIR/fracturing/processor/process_sdf2.py" \
     "$INPUT_DIR"/model_normalized_oriented_scaled.obj \
     "$INPUT_DIR"/sdf.npz \
     --samples "$INPUT_DIR"/pts.npz \
@@ -39,7 +43,7 @@ LAMBDA3="1.0"
 
 echo "Running ""$INPUT_FILE"" using experiment ""$EXPERIMENT"
 
-python python/reconstruct_single.py \
+"$PYTHON" "$SCRIPT_DIR/../python/reconstruct_single.py" \
     -e "$EXPERIMENT" \
     -c "$CHK" \
     --input_mesh "$INPUT_DIR"/model_normalized_oriented_scaled.obj \

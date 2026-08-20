@@ -3,6 +3,7 @@ import json
 import logging
 
 import torch
+from core.device import get_device
 
 
 model_params_subdir = "ModelParameters"
@@ -48,7 +49,7 @@ def build_decoder(experiment_directory, experiment_specs):
     )
 
     latent_size = experiment_specs["CodeLength"]
-    decoder = arch.Decoder(latent_size, **experiment_specs["NetworkSpecs"]).cuda()
+    decoder = arch.Decoder(latent_size, **experiment_specs["NetworkSpecs"]).to(get_device())
     return decoder
 
 
@@ -80,7 +81,7 @@ def load_latent_vectors(experiment_directory, checkpoint):
         num_vecs = data["latent_codes"].size()[0]
         lat_vecs = []
         for i in range(num_vecs):
-            lat_vecs.append(data["latent_codes"][i].cuda())
+            lat_vecs.append(data["latent_codes"][i].to(get_device()))
         return lat_vecs
     else:
         num_embeddings, embedding_dim = data["latent_codes"]["weight"].shape

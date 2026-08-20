@@ -288,6 +288,12 @@ if __name__ == "__main__":
         help="Surface points used for the approximate SDF (lower uses less RAM).",
     )
     parser.add_argument(
+        "--containment_chunk_size",
+        type=int,
+        default=CONTAINMENT_CHUNK_SIZE,
+        help="Number of points passed to mesh containment at once.",
+    )
+    parser.add_argument(
         "--padding",
         "-p",
         type=float,
@@ -305,6 +311,7 @@ if __name__ == "__main__":
     logger.add_logger_args(parser)
     args = parser.parse_args()
     logger.configure_logging(args)
+    CONTAINMENT_CHUNK_SIZE = args.containment_chunk_size
 
     process_sdf(
         f_in=args.input,

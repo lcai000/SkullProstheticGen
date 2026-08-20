@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 
 # Resolve paths from this checkout instead of the machine that created it.
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -n "${BASH_SOURCE[0]:-}" ]; then
+    SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+else
+    SCRIPT_DIR="$(pwd)"
+fi
 
 if [ ! -f "$SCRIPT_DIR/venv/bin/activate" ]; then
     echo "Virtual environment not found at $SCRIPT_DIR/venv" >&2
@@ -22,9 +26,17 @@ export PYTHONPATH="$SCRIPT_DIR/fracturing:$SCRIPT_DIR/deepjoin/python${PYTHONPAT
 
 # Add dependancies to pythonpath
 if [ -d "$SCRIPT_DIR/libs" ]; then
-    export PYTHONPATH="$SCRIPT_DIR/libs/mesh-fusion:$SCRIPT_DIR/libs/inside_mesh${PYTHONPATH:+:$PYTHONPATH}"
-    export LIBRENDERPATH=$SCRIPT_DIR/libs/mesh-fusion/librender
-    export PYMESH_PATH=$SCRIPT_DIR/libs/PyMesh
+    for library in "$SCRIPT_DIR/libs/mesh-fusion" "$SCRIPT_DIR/libs/inside_mesh"; do
+        if [ -d "$library" ]; then
+            export PYTHONPATH="$library${PYTHONPATH:+:$PYTHONPATH}"
+        fi
+    done
+    if [ -d "$SCRIPT_DIR/libs/mesh-fusion/librender" ]; then
+        export LIBRENDERPATH="$SCRIPT_DIR/libs/mesh-fusion/librender"
+    fi
+    if [ -d "$SCRIPT_DIR/libs/PyMesh" ]; then
+        export PYMESH_PATH="$SCRIPT_DIR/libs/PyMesh"
+    fi
 else
     echo "Library directory not found, cannot add libraries"
 fi

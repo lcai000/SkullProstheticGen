@@ -1,11 +1,18 @@
-# Make libs
-if [ ! -d "libs" ] 
-then
-    mkdir libs
+#!/usr/bin/env bash
+set -euo pipefail
+if [ "$(uname -s)" != "Linux" ]; then
+    echo "PyMesh installation is supported only on Linux." >&2
+    exit 1
 fi
-cd libs &&
 
-pip install cmake
+# Make libs
+if [ ! -d "$SCRIPT_DIR/libs" ]
+then
+    mkdir "$SCRIPT_DIR/libs"
+fi
+cd "$SCRIPT_DIR/libs"
+
+python3 -m pip install cmake
 
 # Install CGAL
 sudo apt-get install -y \

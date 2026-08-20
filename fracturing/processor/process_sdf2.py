@@ -121,12 +121,20 @@ def process_sdf(
         )
     else:
         logging.debug("Loading sample points from {}".format(f_samp))
-        points = np.load(f_samp)["xyz"]
-        assert (
-            points.shape[0] == n_points
-        ), "Loaded sample points were the wrong size {} vs {}".format(
-            points.shape[0], n_points
-        )
+        with np.load(f_samp) as sample_data:
+            points = sample_data["xyz"]
+        if points.ndim != 2 or points.shape[1] != 3:
+            raise ValueError(
+                "Loaded sample points must have shape (N, 3), got {}".format(
+                    points.shape
+                )
+            )
+        if points.shape[0] != n_points:
+            logging.warning(
+                "Loaded {} sample points; configured value is {}. "
+                "Using the loaded sample count.".format(points.shape[0], n_points)
+            )
+        n_points = points.shape[0]
 
     # Compute sdf
     sdf, normals = compute_sdf(
@@ -270,7 +278,7 @@ if __name__ == "__main__":
         "--n_points",
         "-n",
         type=int,
-        default=500000,
+        default=DEFAULT_SAMPLE_POINTS,
         help="Total number of sample points.",
     )
     parser.add_argument(

@@ -210,7 +210,7 @@ if __name__ == "__main__":
         "--n_points",
         "-n",
         type=int,
-        default=500000,
+        default=DEFAULT_SAMPLE_POINTS,
         help="Total number of sample points.",
     )
     parser.add_argument(

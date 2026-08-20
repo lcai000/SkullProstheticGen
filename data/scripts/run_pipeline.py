@@ -227,7 +227,7 @@ def add_common(parser):
         "--sample_points",
         type=int,
         default=500_000,
-        help="Query points per fracture sample and SDF file. Regenerate sample outputs when changing this.",
+        help="Query points per fracture sample. Existing SDF runs use the count stored in each sample file.",
     )
     parser.add_argument("--sdf_surface_points", type=int, default=500_000)
     parser.add_argument(

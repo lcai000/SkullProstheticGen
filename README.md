@@ -183,8 +183,19 @@ Review `data/files/skulls/dataset_simplified/watertight_report.json` and inspect
 meshes before continuing. The repair script never overwrites
 `model_normalized.obj`.
 
-From the repository's `fracturing` directory, run the existing preprocessing
-stages against the staged dataset in this order:
+Fractures can be generated for every object in one resumable command. It
+deliberately uses each object's `model_waterproofed.obj` rather than the
+normalized mesh. This command only creates fracture meshes and metadata; defer
+sampling and SDF generation until the fracture set has been reviewed:
+
+```bash
+python3 data/scripts/prepare_fracture_dataset.py \
+  --dataset_dir data/files/objects/skull_dataset \
+  --fractures 10 \
+  --threads 1
+```
+
+For reference, the underlying legacy stages are:
 
 ```bash
 python -m processor.process "$PWD/../data/files/skulls/dataset" \

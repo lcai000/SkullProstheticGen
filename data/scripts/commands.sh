@@ -75,8 +75,13 @@ python data/scripts/run_pipeline.py specs \
   --experiment_dir deepjoin/experiments/objects
 
 # Test directly from the already-normalized waterproofed simplified meshes.
-venv/bin/python data/scripts/test_fracture.py \
+python data/scripts/test_fracture.py \
   --dataset_dir data/files/objects/skull_dataset \
   --category objects \
   --index 0 \
   --output_dir output/test_fracture
+
+python data/scripts/prepare_fracture_dataset.py \
+  --dataset_dir data/files/objects/skull_dataset \
+  --fractures 10 \
+  --threads 1

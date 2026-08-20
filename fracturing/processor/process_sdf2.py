@@ -16,7 +16,12 @@ import processor.errors as errors
 import processor.logger as logger
 
 DEFAULT_SURFACE_POINTS = int(os.getenv("DEEPJOIN_SDF_SURFACE_POINTS", "1000000"))
-CONTAINMENT_CHUNK_SIZE = 50000
+DEFAULT_SAMPLE_POINTS = int(os.getenv("DEEPJOIN_SAMPLE_POINTS", "500000"))
+# Ray-intersection candidates can be much larger than the input batch for dense
+# meshes. Keep batches small enough for desktop memory; this trades RAM for time.
+CONTAINMENT_CHUNK_SIZE = int(
+    os.getenv("DEEPJOIN_SDF_CONTAINMENT_CHUNK_SIZE", "4096")
+)
 
 
 def mesh_contains(mesh, points):
@@ -94,8 +99,8 @@ def process_sdf(
     f_in,
     f_out,
     f_samp=None,
-    n_points=500000,
-    surface_points=10000000,
+    n_points=DEFAULT_SAMPLE_POINTS,
+    surface_points=DEFAULT_SURFACE_POINTS,
     uniform_ratio=0.5,
     padding=0.1,
     sigma=0.01,
@@ -171,7 +176,7 @@ def process(
                 f_in=f_in,
                 f_out=f_out,
                 f_samp=f_samp,
-                n_points=500000,
+                n_points=DEFAULT_SAMPLE_POINTS,
                 surface_points=DEFAULT_SURFACE_POINTS,
                 uniform_ratio=0.5,
                 padding=0.1,
@@ -192,7 +197,7 @@ def process(
                 f_in=f_in,
                 f_out=f_out,
                 f_samp=f_samp,
-                n_points=500000,
+                n_points=DEFAULT_SAMPLE_POINTS,
                 surface_points=DEFAULT_SURFACE_POINTS,
                 uniform_ratio=0.5,
                 padding=0.1,
@@ -213,7 +218,7 @@ def process(
                 f_in=f_in,
                 f_out=f_out,
                 f_samp=f_samp,
-                n_points=500000,
+                n_points=DEFAULT_SAMPLE_POINTS,
                 surface_points=DEFAULT_SURFACE_POINTS,
                 uniform_ratio=0.5,
                 padding=0.1,

@@ -9,6 +9,8 @@ from scipy.spatial import KDTree
 import processor.logger as logger
 import processor.errors as errors
 
+DEFAULT_SAMPLE_POINTS = int(os.getenv("DEEPJOIN_SAMPLE_POINTS", "500000"))
+
 
 def intersect_mesh(a, b, sig=5):
     """get mask of vertices in a occurring in both a and b, to apply to a"""
@@ -128,7 +130,9 @@ def sample_points(
     return np.vstack([points_surface, points_uniform])
 
 
-def process_sample(f_in, f_out, n_points=500000, overwrite=False, skip_check=False):
+def process_sample(
+    f_in, f_out, n_points=DEFAULT_SAMPLE_POINTS, overwrite=False, skip_check=False
+):
     # Load meshes
     mesh = [trimesh.load(f) for f in f_in]
     if not skip_check and any([not m.is_watertight for m in mesh]):
@@ -174,7 +178,7 @@ def process(
                 process_sample,
                 f_in=f_in,
                 f_out=f_out,
-                n_points=500000,
+                n_points=DEFAULT_SAMPLE_POINTS,
                 overwrite=overwrite,
             )
 

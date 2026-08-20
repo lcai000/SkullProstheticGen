@@ -31,7 +31,11 @@ def process_stage(args, operation, extra=()):
         raise SystemExit(f"missing split file: {split}; run prepare first")
     env = os.environ.copy()
     env["DATADIR"] = str(dataset)
+    env["DEEPJOIN_SAMPLE_POINTS"] = str(args.sample_points)
     env["DEEPJOIN_SDF_SURFACE_POINTS"] = str(args.sdf_surface_points)
+    env["DEEPJOIN_SDF_CONTAINMENT_CHUNK_SIZE"] = str(
+        args.sdf_containment_chunk_size
+    )
     command = [
         sys.executable,
         "-m",
@@ -219,7 +223,19 @@ def add_common(parser):
     parser.add_argument("--category", default="objects")
     parser.add_argument("--threads", type=int, default=1)
     parser.add_argument("--breaks", type=int, default=5)
+    parser.add_argument(
+        "--sample_points",
+        type=int,
+        default=500_000,
+        help="Query points per fracture sample and SDF file. Regenerate sample outputs when changing this.",
+    )
     parser.add_argument("--sdf_surface_points", type=int, default=500_000)
+    parser.add_argument(
+        "--sdf_containment_chunk_size",
+        type=int,
+        default=4_096,
+        help="Points per inside/outside test batch. Lower values reduce peak RAM.",
+    )
     parser.add_argument("--overwrite", action="store_true")
 
 

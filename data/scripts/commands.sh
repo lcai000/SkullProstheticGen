@@ -53,7 +53,7 @@ python data/scripts/run_pipeline.py sdf \
   --category objects \
   --threads 1 \
   --breaks 5 \
-  --sdf_surface_points 500000 \
+  --sdf_surface_points 50000 \
   --overwrite
 
 python data/scripts/run_pipeline.py spline \

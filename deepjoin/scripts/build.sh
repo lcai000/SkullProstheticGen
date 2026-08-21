@@ -1,12 +1,16 @@
-# !/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 # Build train/val/test files
 
 ROOTDIR="$1"    # Path to the root of a fractured shapenet dataset
 SPLITSFILE="$2" # Path to a splits file
 OUTFILE="$3"    # Path to an output file (no extension)
 NUMBREAKS="$4"  # Number of break to load
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+PYTHON="${PYTHON:-$ROOT_DIR/venv/bin/python}"
 
-python python/build_n.py \
+"$PYTHON" "$SCRIPT_DIR/../python/build_n.py" \
     "$ROOTDIR" \
     "$SPLITSFILE" \
     --train_out "$OUTFILE"_train.pkl \

@@ -10,6 +10,7 @@ import torch
 import numpy as np
 
 import core
+from core.device import get_device
 
 STATUS_INDICATOR = None
 
@@ -37,11 +38,12 @@ def reconstruct(
     decreased_by = 10
     adjust_lr_every = int(num_iterations / 2)
 
+    device = get_device()
     # Create the latent vector
     if type(stat) == type(0.1):
-        latent = torch.ones(1, latent_size).normal_(mean=0, std=stat).cuda()
+        latent = torch.ones(1, latent_size).normal_(mean=0, std=stat).to(device)
     else:
-        latent = torch.normal(stat[0].detach(), stat[1].detach()).cuda()
+        latent = torch.normal(stat[0].detach(), stat[1].detach()).to(device)
     latent.requires_grad = True
 
     optimizer = torch.optim.Adam([latent], lr=lr)
@@ -108,8 +110,8 @@ def reconstruct(
         )
 
         # Convert to tensors
-        xyz = torch.from_numpy(xyz).type(torch.float).cuda()
-        sdf_gt = torch.from_numpy(sdf_gt).type(torch.float).cuda()
+        xyz = torch.from_numpy(xyz).type(torch.float).to(device)
+        sdf_gt = torch.from_numpy(sdf_gt).type(torch.float).to(device)
 
         sdf_gt = torch.clamp(sdf_gt, -clamp_dist, clamp_dist)
 
@@ -119,7 +121,7 @@ def reconstruct(
 
         latent_inputs = latent.expand(num_samples, -1)
 
-        inputs = torch.cat([latent_inputs, xyz], 1).cuda()
+        inputs = torch.cat([latent_inputs, xyz], 1).to(device)
 
         pred_sdf = decoder(inputs)
 

@@ -1,4 +1,8 @@
-# !/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+PYTHON="${PYTHON:-$ROOT_DIR/venv/bin/python}"
 EXPERIMENT="$1"
 UNIFORM_RATIO="0.2"
 CHK="2000"
@@ -24,7 +28,7 @@ echo "Loading from ""$1"
 echo "Reconstructing $NME"
 echo "CUDA visible devices: $CUDA_VISIBLE_DEVICES"
 
-python python/reconstruct.py \
+"$PYTHON" "$SCRIPT_DIR/../python/reconstruct.py" \
     -e "$1" \
     -c "$CHK" \
     --name "$NME" \

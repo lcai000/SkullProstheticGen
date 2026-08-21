@@ -2,6 +2,7 @@ import os
 import argparse
 import logging
 import subprocess
+import sys
 
 import trimesh
 import pymeshfix
@@ -61,15 +62,15 @@ def repair_watertight_handsoff(
     verbose=False,
 ):
 
-    cmd = ["python" + " " + __file__ + " " + f_in + " " + f_out]
+    cmd = [sys.executable, os.path.abspath(__file__), f_in, f_out]
 
     if verbose:
-        cmd[0] += " --debug"
+        cmd.append("--debug")
 
     # Badness, but prevents segfault
     logging.debug("Executing command in the shell: \n{}".format(cmd))
     try:
-        subprocess.call(cmd, shell=True, timeout=timeout)
+        subprocess.call(cmd, timeout=timeout)
     except subprocess.TimeoutExpired:
         logging.debug("Repair failed")
 

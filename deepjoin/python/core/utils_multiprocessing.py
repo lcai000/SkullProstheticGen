@@ -11,6 +11,7 @@ import trimesh
 import core
 import core.errors as errors
 import core.workspace as ws
+from core.device import get_device
 
 
 def load_network(
@@ -19,21 +20,24 @@ def load_network(
     experiment_directory,
     checkpoint,
 ):
+    device = get_device()
     decoder = decoder_constructor(**decoder_kwargs)
-    if torch.cuda.is_available():
+    if device.type == "cuda":
         decoder = torch.nn.DataParallel(decoder)
     saved_model_state = torch.load(
         os.path.join(experiment_directory, ws.model_params_subdir, checkpoint + ".pth"),
-        map_location=torch.device('cpu') if not torch.cuda.is_available() else None,
+        map_location=device,
         weights_only=False,
     )
     state_dict = saved_model_state["model_state_dict"]
-    if not torch.cuda.is_available():
+    if device.type != "cuda":
         # Strip 'module.' prefix from DataParallel-wrapped checkpoints
         state_dict = {k.replace('module.', ''): v for k, v in state_dict.items()}
     decoder.load_state_dict(state_dict)
-    if torch.cuda.is_available():
-        decoder = decoder.module.cuda()
+    if device.type == "cuda":
+        decoder = decoder.module.to(device)
+    else:
+        decoder = decoder.to(device)
     decoder.eval()
     return decoder
 

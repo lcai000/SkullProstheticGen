@@ -15,6 +15,7 @@ import numpy as np
 from collections import defaultdict
 
 import core
+from core.device import get_device
 from networks.decoder_z_lb_both_leaky_n_sdf import Decoder
 
 STATUS_INDICATOR = None
@@ -421,9 +422,37 @@ if __name__ == "__main__":
         default=False,
         help="Skip comparison image rendering.",
     )
+    arg_parser.add_argument(
+        "--device",
+        choices=["auto", "cpu", "cuda", "mps"],
+        default="auto",
+        help="Torch device to use (default: auto).",
+    )
+    arg_parser.add_argument(
+        "--sample_points",
+        type=int,
+        default=int(os.getenv("DEEPJOIN_SAMPLE_POINTS", "250000")),
+        help="Preprocessing sample points (default: 250000).",
+    )
+    arg_parser.add_argument(
+        "--surface_points",
+        type=int,
+        default=int(os.getenv("DEEPJOIN_SDF_SURFACE_POINTS", "250000")),
+        help="SDF surface points (default: 250000).",
+    )
+    arg_parser.add_argument(
+        "--containment_chunk_size",
+        type=int,
+        default=int(os.getenv("DEEPJOIN_SDF_CONTAINMENT_CHUNK_SIZE", "4096")),
+        help="Points per mesh-containment batch (default: 4096).",
+    )
     core.add_common_args(arg_parser)
     args = arg_parser.parse_args()
     core.configure_logging(args)
+    device = get_device(args.device)
+    os.environ["DEEPJOIN_DEVICE"] = str(device)
+    core.reconstruct.set_device(device)
+    logging.info("Using torch device: %s", device)
 
     # Validate arguments
     if args.output_dir is not None:
@@ -492,6 +521,7 @@ if __name__ == "__main__":
             os.path.join(processor_dir, "process_sample.py"),
             normalized_mesh,
             pts_file,
+            "--n_points", str(args.sample_points),
             "--skip_check",
             "--debug" if args.debug else "",
         ])
@@ -503,6 +533,9 @@ if __name__ == "__main__":
             normalized_mesh,
             sdf_file,
             "--samples", pts_file,
+            "--n_points", str(args.sample_points),
+            "--surface_points", str(args.surface_points),
+            "--containment_chunk_size", str(args.containment_chunk_size),
             "--debug" if args.debug else "",
         ])
 

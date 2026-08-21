@@ -1,0 +1,3 @@
+# Linux cup inference dependencies.
+-r requirements-demo.txt
+# Install a CUDA-enabled torch build separately when NVIDIA acceleration is wanted.

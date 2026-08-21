@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls /Users/lcai/Developer/AI3D/DeepJoin/venv/bin/python*)",
+      "Bash(pyenv versions:*)",
+      "Bash(conda info:*)",
+      "Bash(source /Users/lcai/Developer/AI3D/DeepJoin/venv/bin/activate)",
+      "Bash(pip install:*)",
+      "Bash(python3:*)",
+      "Bash(curl -sI https://files.pythonhosted.org/packages/ab/46/b491e2eebf00864421fe7b4c2c7d3c2fdd12d16ef8b76c42abd4e571d86b/cython-3.2.8-cp314-cp314-macosx_11_0_arm64.whl.metadata)",
+      "Bash(curl -sI http://files.pythonhosted.org)",
+      "Bash(curl -sIL https://files.pythonhosted.org/packages/ab/46/b491e2eebf00864421fe7b4c2c7d3c2fdd12d16ef8b76c42abd4e571d86b/cython-3.2.8-cp314-cp314-macosx_11_0_arm64.whl.metadata)",
+      "Bash(echo \"http_proxy=$http_proxy\")",
+      "Bash(echo \"https_proxy=$https_proxy\")",
+      "Bash(echo \"HTTP_PROXY=$HTTP_PROXY\")",
+      "Bash(echo \"HTTPS_PROXY=$HTTPS_PROXY\")",
+      "Bash(echo \"no_proxy=$no_proxy\")",
+      "Bash(scutil --proxy)",
+      "Bash(pip list:*)",
+      "Bash(python setup.py build_ext --inplace)",
+      "Bash(mkdir -p /Users/lcai/Developer/AI3D/DeepJoin/libs/mesh-fusion/libfusioncpu/build)",
+      "Bash(cmake ..)",
+      "Bash(brew install:*)",
+      "Bash(source /Users/lcai/Developer/AI3D/DeepJoin/setup.sh)",
+      "Bash(python -c \":*)",
+      "Bash(mkdir -p /tmp/deepjoin_test)",
+      "Bash(python ../fracturing/processor/process_normalize.py ../example_files/fractured_mug.obj /tmp/deepjoin_test/model_normalized_oriented_scaled.obj --skip_check --debug)",
+      "Bash(python ../fracturing/processor/process_sample.py /tmp/deepjoin_test/model_normalized_oriented_scaled.obj /tmp/deepjoin_test/pts.npz --debug)",
+      "Bash(python ../fracturing/processor/process_sdf2.py /tmp/deepjoin_test/model_normalized_oriented_scaled.obj /tmp/deepjoin_test/sdf.npz --samples /tmp/deepjoin_test/pts.npz --debug)",
+      "Bash(python python/reconstruct_single.py -e experiments/mugs -c 2000 --input_mesh /tmp/deepjoin_test/model_normalized_oriented_scaled.obj --input_points /tmp/deepjoin_test/pts.npz --input_sdf /tmp/deepjoin_test/sdf.npz --output_meshes /tmp/deepjoin_test/predicted_test.obj --output_code /tmp/deepjoin_test/code_test.pth --num_iters 10 --uniform_ratio 0.2 --lambda1 1.0 --lambda2 0.0 --lambda3 1.0 --debug --overwrite)",
+      "Bash(export DATADIR=/tmp)",
+      "Bash(chmod:*)",
+      "Bash(python python/reconstruct_single.py -e experiments/mugs -c 2000 --input_mesh example_files/fractured_mug.obj --output_dir /tmp/deepjoin_output --num_iters 10 --debug --overwrite --gif)",
+      "Bash(./run.sh -i input/chair_broken.obj -n 10 -o /tmp/deepjoin_output)",
+      "Bash(pdftoppm -v)",
+      "Bash(pdftotext -layout \"/Users/lcai/Developer/AI3D/DeepJoin/DeepJoin.pdf\" \"/tmp/DeepJoin.txt\")",
+      "Read(//tmp/**)"
+    ]
+  }
+}

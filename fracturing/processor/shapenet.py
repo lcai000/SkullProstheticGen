@@ -1,5 +1,6 @@
 import os
 import json
+import re
 
 import processor.utils as utils
 import processor.database as database
@@ -9,29 +10,57 @@ SHAPENET_CLASSES = None
 
 
 class ShapeNetObject(database.DatabaseObject):
+    @staticmethod
+    def _organized_path(root, class_id, instance_id, subdir, basename):
+        """Resolve canonical ShapeNet inputs and organized artifacts."""
+        instance_root = os.path.join(root, class_id, instance_id)
+        if subdir != "models":
+            return os.path.join(instance_root, subdir, basename)
+        if basename == "model_normalized.obj":
+            folder = "models"
+        elif basename == "model_waterproofed.obj":
+            folder = os.path.join("derived", "watertight")
+        elif basename == "model_c.obj" or basename.startswith("model_c_"):
+            folder = os.path.join("derived", "complete")
+        elif basename.endswith("_sampled.npz"):
+            folder = "samples"
+        else:
+            match = re.match(
+                r"model_(?:b|r|tool|spline|full_spline|primitive)_(\d+)", basename
+            )
+            folder = (
+                os.path.join("fractures", f"{int(match.group(1)):03d}")
+                if match
+                else "derived"
+            )
+        return os.path.join(instance_root, folder, basename)
+
     def build_dirs(self):
         """Build any required subdirectories"""
         # List of all the directories to build
         dir_list = [
             os.path.join(self._root_dir, self._class_id, self._instance_id),
             os.path.join(self._root_dir, self._class_id, self._instance_id, "models"),
+            os.path.join(self._root_dir, self._class_id, self._instance_id, "derived"),
+            os.path.join(self._root_dir, self._class_id, self._instance_id, "derived", "watertight"),
+            os.path.join(self._root_dir, self._class_id, self._instance_id, "derived", "complete"),
+            os.path.join(self._root_dir, self._class_id, self._instance_id, "samples"),
+            os.path.join(self._root_dir, self._class_id, self._instance_id, "fractures"),
             os.path.join(self._root_dir, self._class_id, self._instance_id, "renders"),
         ]
 
         # Build the directories
         for d in dir_list:
-            if not os.path.exists(d):
-                os.mkdir(d)
+            os.makedirs(d, exist_ok=True)
 
     def path(self, subdir, basename):
         """Return the path to a subdir + basename"""
-        return os.path.join(
-            self._root_dir,
-            self._class_id,
-            self._instance_id,
-            subdir,
-            basename,
+        path = self._organized_path(
+            self._root_dir, self._class_id, self._instance_id, subdir, basename
         )
+        if subdir == "models":
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
 
     # == model path shortcuts ==
     def path_normalized(self):

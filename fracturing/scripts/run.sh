@@ -1,4 +1,5 @@
-# !/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 # Fracture the ShapeNet dataset
 #
 
@@ -16,9 +17,11 @@ if [ -z "$3" ]; then
     NUMBREAKS="10"
 fi
 
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
 for i in {1..8}
 do
-    ./scripts/fracture.sh \
+    "$SCRIPT_DIR/fracture.sh" \
         $ROOTDIR \
         $SPLITSFILE \
         $i \

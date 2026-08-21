@@ -18,5 +18,4 @@ pyglet
 PyOpenGL
 rtree
 shapely
-pymesh
 fast-simplification

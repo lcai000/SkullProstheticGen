@@ -2,6 +2,7 @@ import logging
 import os
 import pickle
 import json
+import re
 import time
 import traceback
 import multiprocessing
@@ -1288,26 +1289,52 @@ class ShapeNetHandler:
     def instance_id(self) -> str:
         return self._instance_id
 
+    @staticmethod
+    def _organized_path(root, class_id, instance_id, subdir, basename):
+        """Resolve canonical ShapeNet inputs and organized artifacts."""
+        instance_root = os.path.join(root, class_id, instance_id)
+        if subdir != "models":
+            return os.path.join(instance_root, subdir, basename)
+        if basename == "model_normalized.obj":
+            folder = "models"
+        elif basename == "model_waterproofed.obj":
+            folder = os.path.join("derived", "watertight")
+        elif basename == "model_c.obj" or basename.startswith("model_c_"):
+            folder = os.path.join("derived", "complete")
+        elif basename.endswith("_sampled.npz"):
+            folder = "samples"
+        else:
+            match = re.match(
+                r"model_(?:b|r|tool|spline|full_spline|primitive)_(\d+)", basename
+            )
+            folder = (
+                os.path.join("fractures", f"{int(match.group(1)):03d}")
+                if match
+                else "derived"
+            )
+        return os.path.join(instance_root, folder, basename)
+
     def path(self, subdir, basename) -> str:
-        return os.path.join(
-            self._root_dir,
-            self._class_id,
-            self._instance_id,
-            subdir,
-            basename,
+        path = self._organized_path(
+            self._root_dir, self._class_id, self._instance_id, subdir, basename
         )
+        if subdir == "models":
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        return path
 
     def build_dirs(self) -> None:
-        dir_path = os.path.join(
-            self._root_dir, self._class_id, self._instance_id, "renders"
-        )
-        if not os.path.exists(dir_path):
-            os.mkdir(dir_path)
-        dir_path = os.path.join(
-            self._root_dir, self._class_id, self._instance_id, "evals"
-        )
-        if not os.path.exists(dir_path):
-            os.mkdir(dir_path)
+        instance_root = os.path.join(self._root_dir, self._class_id, self._instance_id)
+        for relative in (
+            "models",
+            "derived",
+            "derived/watertight",
+            "derived/complete",
+            "samples",
+            "fractures",
+            "renders",
+            "evals",
+        ):
+            os.makedirs(os.path.join(instance_root, relative), exist_ok=True)
 
     def load(self, f_in, skip_cache=False):
         if f_in in self._cache and not skip_cache:

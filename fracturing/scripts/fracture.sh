@@ -1,4 +1,5 @@
-# !/bin/bash
+#!/usr/bin/env bash
+set -euo pipefail
 # Fracture the ShapeNet dataset
 #
 
@@ -21,11 +22,14 @@ if [ -z "$4" ]; then
 fi
 SUBSAMPLE="10000"
 NUMFRACTURETHREADS="3"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
+PYTHON="${PYTHON:-$ROOT_DIR/venv/bin/python}"
 
 # Run 
 case $OPERATION in
 	"0")
-        python -m processor.process \
+        "$PYTHON" -m processor.process \
             "$ROOTDIR" \
             "$SPLITSFILE" \
             process_waterproof2 \
@@ -35,7 +39,7 @@ case $OPERATION in
         ;;
     
 	"1")
-        python -m processor.process \
+        "$PYTHON" -m processor.process \
             "$ROOTDIR" \
             "$SPLITSFILE" \
             process_normalize \
@@ -44,7 +48,7 @@ case $OPERATION in
         ;;
 
 	"2")
-        python -m processor.process \
+        "$PYTHON" -m processor.process \
             "$ROOTDIR" \
             "$SPLITSFILE" \
             process_break \
@@ -57,7 +61,7 @@ case $OPERATION in
         ;;
 
 	"3")
-        python -m processor.process \
+        "$PYTHON" -m processor.process \
             "$ROOTDIR" \
             "$SPLITSFILE" \
             process_sample \
@@ -67,7 +71,7 @@ case $OPERATION in
         ;;
 
 	"4")
-        python -m processor.process \
+        "$PYTHON" -m processor.process \
             "$ROOTDIR" \
             "$SPLITSFILE" \
             process_sdf2 \
@@ -77,7 +81,7 @@ case $OPERATION in
         ;;
 
 	"5")
-        python -m processor.process \
+        "$PYTHON" -m processor.process \
             "$ROOTDIR" \
             "$SPLITSFILE" \
             process_partial_sdf \
@@ -88,7 +92,7 @@ case $OPERATION in
         ;;
 
 	"6")
-        python -m processor.process \
+        "$PYTHON" -m processor.process \
             "$ROOTDIR" \
             "$SPLITSFILE" \
             process_spline \
@@ -98,7 +102,7 @@ case $OPERATION in
         ;;
 
 	"7")
-        python -m processor.process \
+        "$PYTHON" -m processor.process \
             "$ROOTDIR" \
             "$SPLITSFILE" \
             process_uniform_occupancy \

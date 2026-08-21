@@ -105,15 +105,6 @@
       "faces": 590944
     },
     {
-      "source": "obj_1_Skull Hinch Bambu.obj",
-      "class_id": "objects",
-      "instance_id": "0010_obj_1_skull_hinch_bambu",
-      "normalized_path": "objects/0010_obj_1_skull_hinch_bambu/models/model_normalized.obj",
-      "watertight": true,
-      "vertices": 359121,
-      "faces": 718284
-    },
-    {
       "source": "MedicalScan_Skull_TN.obj",
       "class_id": "objects",
       "instance_id": "0001_medicalscan_skull_tn",
@@ -130,15 +121,6 @@
       "watertight": false,
       "vertices": 92292,
       "faces": 184639
-    },
-    {
-      "source": "Natural+Skull+size.obj",
-      "class_id": "objects",
-      "instance_id": "0002_natural_skull_size",
-      "normalized_path": "objects/0002_natural_skull_size/models/model_normalized.obj",
-      "watertight": true,
-      "vertices": 338611,
-      "faces": 677234
     },
     {
       "source": "scull.obj",

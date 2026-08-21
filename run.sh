@@ -1,7 +1,8 @@
-#!/bin/bash
+#!/usr/bin/env bash
 set -e
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-EXPERIMENT="deepjoin/experiments/mugs/specs.json"
+EXPERIMENT="$SCRIPT_DIR/deepjoin/experiments/mugs/specs.json"
 CHK="2000"
 NUMITS="400"
 NUMSAMPLES="4000"
@@ -13,7 +14,21 @@ LAMBDA2="0.0"
 LAMBDA3="1.0"
 UNIFORM_RATIO="0.2"
 INPUT_FILE=""
-OUTPUT_DIR="./output"
+OUTPUT_DIR="$SCRIPT_DIR/output"
+SAMPLE_POINTS="${DEEPJOIN_SAMPLE_POINTS:-250000}"
+SURFACE_POINTS="${DEEPJOIN_SDF_SURFACE_POINTS:-250000}"
+DEVICE="${DEEPJOIN_DEVICE:-auto}"
+if [ -n "${DEEPJOIN_PYTHON:-}" ]; then
+    PYTHON="$DEEPJOIN_PYTHON"
+elif [ -n "${CONDA_PREFIX:-}" ]; then
+    PYTHON="$(command -v python)"
+else
+    PYTHON="$SCRIPT_DIR/venv/bin/python"
+fi
+
+if [ ! -x "$PYTHON" ]; then
+    PYTHON="$(command -v python)"
+fi
 
 usage() {
     echo "Usage: $0 -i <input.obj> [-e <specs.json>] [-o <output_dir>] [-n <iters>] [-s <samples>] [-r <resolution>] [-p] [-h]"
@@ -25,6 +40,7 @@ usage() {
     echo "  -s <samples>   SDF samples per iteration (default: 4000)"
     echo "  -r <resolution> Mesh resolution per axis (default: 128)"
     echo "  -p             Skip comparison image rendering (default)"
+    echo "  Environment: DEEPJOIN_DEVICE, DEEPJOIN_SAMPLE_POINTS, DEEPJOIN_SDF_SURFACE_POINTS"
     echo "  -h             Show this help"
     exit 1
 }
@@ -91,7 +107,7 @@ echo ""
 
 cd "$SCRIPT_DIR/deepjoin"
 
-python python/reconstruct_single.py \
+"$PYTHON" python/reconstruct_single.py \
     -e "$EXPERIMENT" \
     -c "$CHK" \
     --input_mesh "$INPUT_FILE" \
@@ -99,6 +115,9 @@ python python/reconstruct_single.py \
     --num_iters "$NUMITS" \
     --num_samples "$NUMSAMPLES" \
     --mesh_resolution "$MESH_RESOLUTION" \
+    --device "$DEVICE" \
+    --sample_points "$SAMPLE_POINTS" \
+    --surface_points "$SURFACE_POINTS" \
     --lambda_reg "$LREG" \
     --learning_rate "$LR" \
     --render_threads 1 \

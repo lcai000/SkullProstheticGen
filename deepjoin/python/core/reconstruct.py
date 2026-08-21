@@ -7,8 +7,14 @@ import skimage.measure
 
 import core
 import core.errors as errors
+from core.device import get_device
 
-_DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
+_DEVICE = get_device()
+
+
+def set_device(device):
+    global _DEVICE
+    _DEVICE = get_device(str(device))
 
 
 def get_latvecs(decoder, lat_vec):

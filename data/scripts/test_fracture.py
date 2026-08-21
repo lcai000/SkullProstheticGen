@@ -22,14 +22,22 @@ def main(args):
             f"fracture requires a simplified dataset: missing {dataset / 'simplification_report.json'}"
         )
     inputs = []
-    for filename in ("model_waterproofed.obj", "model_normalized.obj", "model_c.obj"):
-        inputs = sorted(dataset.glob(f"{args.category}/*/models/{filename}"))
+    for filename, relative in (
+        ("model_waterproofed.obj", "derived/watertight"),
+        ("model_normalized.obj", "models"),
+        ("model_c.obj", "derived/complete"),
+    ):
+        inputs = sorted(dataset.glob(f"{args.category}/*/{relative}/{filename}"))
         if inputs:
             break
     if not inputs:
         raise SystemExit(f"no usable model meshes found under {dataset / args.category}")
     if args.instance:
-        inputs = [path for path in inputs if path.parts[-3] == args.instance]
+        inputs = [
+            path
+            for path in inputs
+            if path.parents[len(relative.split("/"))].name == args.instance
+        ]
         if not inputs:
             raise SystemExit(f"instance not found: {args.instance}")
 

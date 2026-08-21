@@ -57,7 +57,13 @@ def repair_dataset(dataset_dir, category="objects", overwrite=False):
 
     report = []
     for source in inputs:
-        destination = source.with_name("model_waterproofed.obj")
+        destination = (
+            source.parents[1]
+            / "derived"
+            / "watertight"
+            / "model_waterproofed.obj"
+        )
+        destination.parent.mkdir(parents=True, exist_ok=True)
         entry = {
             "source": str(source.relative_to(root)),
             "output": str(destination.relative_to(root)),

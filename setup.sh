@@ -7,13 +7,16 @@ else
     SCRIPT_DIR="$(pwd)"
 fi
 
-if [ ! -f "$SCRIPT_DIR/venv/bin/activate" ]; then
-    echo "Virtual environment not found at $SCRIPT_DIR/venv" >&2
-    echo "Create it with: python3 -m venv $SCRIPT_DIR/venv" >&2
+if [ -n "${CONDA_PREFIX:-}" ]; then
+    echo "Using active Conda environment: $CONDA_PREFIX"
+elif [ -f "$SCRIPT_DIR/venv/bin/activate" ]; then
+    source "$SCRIPT_DIR/venv/bin/activate"
+else
+    echo "No project venv or active Conda environment found" >&2
+    echo "Create one with: python3 -m venv $SCRIPT_DIR/venv" >&2
+    echo "or activate a Conda environment first" >&2
     return 1 2>/dev/null || exit 1
 fi
-
-source "$SCRIPT_DIR/venv/bin/activate"
 if [ -f "$SCRIPT_DIR/constants.sh" ]; then
     source "$SCRIPT_DIR/constants.sh"
 fi

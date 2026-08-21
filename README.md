@@ -20,19 +20,110 @@ skull-specific model and skull inference workflow have not been added yet.
 ## Setup
 
 See [`docs/SETUP.md`](docs/SETUP.md) for the complete setup instructions.
-The short version is:
+
+### macOS with venv
+
+Run these commands from the repository root:
 
 ```bash
 python3 -m venv venv
 source venv/bin/activate
 python -m pip install --upgrade pip setuptools wheel
-python -m pip install -r requirements-demo-linux.txt  # Linux
-# or: python -m pip install -r requirements-demo-macos.txt  # macOS
+python -m pip install -r requirements-demo-macos.txt
+python -m pip install Cython
+cd libs/inside_mesh
+../../venv/bin/python setup.py build_ext --inplace
+cd ../..
 source setup.sh
 ```
 
-`setup.sh` activates the repository virtual environment and configures the
-local Python modules. It no longer contains a machine-specific absolute path.
+The native `libmesh` extension is required for the SDF sign computation. The
+build may use the prebuilt macOS extension when it matches the active Python,
+or compile a local extension for the current environment.
+
+### Linux with venv
+
+Install the compiler and Python development headers first. The development
+package must match the Python version used to create the virtual environment.
+For Python 3.12 on Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install build-essential python3.12-dev
+```
+
+Then run these commands from the repository root:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements-demo-linux.txt
+python -m pip install Cython
+cd libs/inside_mesh
+../../venv/bin/python setup.py build_ext --inplace
+cd ../..
+source setup.sh
+```
+
+Confirm that the native extension loads before running the demo:
+
+```bash
+venv/bin/python -c "import libmesh; print(libmesh.__file__)"
+```
+
+If this import fails, do not run the demo yet. Without `libmesh`, Trimesh's
+fallback containment implementation can use excessive memory on dense meshes.
+
+### macOS with Conda
+
+Create and activate a Conda environment from the repository root:
+
+```bash
+conda create -n skullprosthetic python=3.12
+conda activate skullprosthetic
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements-demo-macos.txt
+python -m pip install Cython
+cd libs/inside_mesh
+python setup.py build_ext --inplace
+cd ../..
+source setup.sh
+```
+
+### Linux with Conda
+
+Install the system compiler and Python headers before creating the Conda
+environment:
+
+```bash
+sudo apt update
+sudo apt install build-essential python3.12-dev
+```
+
+Create and activate the Conda environment from the repository root:
+
+```bash
+conda create -n skullprosthetic python=3.12
+conda activate skullprosthetic
+python -m pip install --upgrade pip setuptools wheel
+python -m pip install -r requirements-demo-linux.txt
+python -m pip install Cython
+cd libs/inside_mesh
+python setup.py build_ext --inplace
+cd ../..
+source setup.sh
+```
+
+Confirm that the native extension loads:
+
+```bash
+python -c "import libmesh; print(libmesh.__file__)"
+```
+
+`setup.sh` configures the local Python modules. When using Conda, activate the
+Conda environment first; the project setup then adds the local modules and
+native libraries to `PYTHONPATH`.
 
 `requirements-demo.txt` is the recommended dependency set for cup inference.
 The older, fully pinned `requirements.txt` is retained for the original

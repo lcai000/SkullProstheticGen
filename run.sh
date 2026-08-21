@@ -18,6 +18,17 @@ OUTPUT_DIR="$SCRIPT_DIR/output"
 SAMPLE_POINTS="${DEEPJOIN_SAMPLE_POINTS:-250000}"
 SURFACE_POINTS="${DEEPJOIN_SDF_SURFACE_POINTS:-250000}"
 DEVICE="${DEEPJOIN_DEVICE:-auto}"
+if [ -n "${DEEPJOIN_PYTHON:-}" ]; then
+    PYTHON="$DEEPJOIN_PYTHON"
+elif [ -n "${CONDA_PREFIX:-}" ]; then
+    PYTHON="$(command -v python)"
+else
+    PYTHON="$SCRIPT_DIR/venv/bin/python"
+fi
+
+if [ ! -x "$PYTHON" ]; then
+    PYTHON="$(command -v python)"
+fi
 
 usage() {
     echo "Usage: $0 -i <input.obj> [-e <specs.json>] [-o <output_dir>] [-n <iters>] [-s <samples>] [-r <resolution>] [-p] [-h]"
@@ -96,7 +107,7 @@ echo ""
 
 cd "$SCRIPT_DIR/deepjoin"
 
-"$SCRIPT_DIR/venv/bin/python" python/reconstruct_single.py \
+"$PYTHON" python/reconstruct_single.py \
     -e "$EXPERIMENT" \
     -c "$CHK" \
     --input_mesh "$INPUT_FILE" \

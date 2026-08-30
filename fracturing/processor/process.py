@@ -385,6 +385,12 @@ if __name__ == "__main__":
         action="store_true",
         help="If passed, will use a full spline representation.",
     )
+    parser.add_argument(
+        "--failure-log",
+        dest="failure_log",
+        default=None,
+        help="Append failed jobs and tracebacks to this file.",
+    )
     logger.add_logger_args(parser)
     args = parser.parse_args()
     logger.configure_logging(args)

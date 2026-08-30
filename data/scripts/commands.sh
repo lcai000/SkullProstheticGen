@@ -61,6 +61,7 @@ python data/scripts/run_pipeline.py spline \
   --category objects \
   --threads 1 \
   --breaks 5 \
+  --debug \
   --overwrite
 
 python data/scripts/run_pipeline.py package \

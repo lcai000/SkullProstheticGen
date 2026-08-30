@@ -2,10 +2,32 @@ import os, sys
 import logging
 import traceback
 import random
+from datetime import datetime
 from collections import defaultdict
 from concurrent.futures import ProcessPoolExecutor, as_completed
 
 import numpy as np
+
+
+def _record_failure(failure_log, job, exc_info):
+    if not failure_log:
+        return
+    _, exc, tb = exc_info
+    try:
+        parent = os.path.dirname(os.path.abspath(failure_log))
+        os.makedirs(parent, exist_ok=True)
+        with open(failure_log, "a") as stream:
+            stream.write(
+                "[{timestamp}] {job}\n{kind}: {message}\n{traceback}\n".format(
+                    timestamp=datetime.now().isoformat(timespec="seconds"),
+                    job=job or "unknown job",
+                    kind=type(exc).__name__,
+                    message=exc,
+                    traceback="".join(traceback.format_exception(type(exc), exc, tb)),
+                )
+            )
+    except OSError as write_error:
+        logging.error("Could not write failure log %s: %s", failure_log, write_error)
 
 
 class GracefulProcessPoolExecutor(ProcessPoolExecutor):
@@ -26,9 +48,12 @@ class GracefulProcessPoolExecutor(ProcessPoolExecutor):
                 try:
                     future.result()
                 except:
-                    logging.error(sys.exc_info())
-                    logging.debug("".join(traceback.format_exception(*sys.exc_info())))
-                    self._graceful_exceptions_log[sys.exc_info()[0]] += 1
+                    exc_info = sys.exc_info()
+                    logging.error(exc_info)
+                    logging.debug("".join(traceback.format_exception(*exc_info)))
+                    self._graceful_exceptions_log[exc_info[0]] += 1
+                    failure_log, job = self._graceful_futures_queue[future]
+                    _record_failure(failure_log, job, exc_info)
             self._graceful_futures_queue.clear()
         else:
             # Will return when a single task finishes
@@ -37,13 +62,19 @@ class GracefulProcessPoolExecutor(ProcessPoolExecutor):
                 try:
                     future.result()
                 except:
-                    logging.error(sys.exc_info())
-                    logging.debug("".join(traceback.format_exception(*sys.exc_info())))
-                    self._graceful_exceptions_log[sys.exc_info()[0]] += 1
+                    exc_info = sys.exc_info()
+                    logging.error(exc_info)
+                    logging.debug("".join(traceback.format_exception(*exc_info)))
+                    self._graceful_exceptions_log[exc_info[0]] += 1
+                    failure_log, job = self._graceful_futures_queue[future]
+                    _record_failure(failure_log, job, exc_info)
                 del self._graceful_futures_queue[future]
 
     def graceful_submit(self, *args, **kwargs):
-        self._graceful_futures_queue[self.submit(*args, **kwargs)] = None
+        future = self.submit(*args, **kwargs)
+        self._graceful_futures_queue[future] = (
+            kwargs.get("failure_log"), kwargs.get("f_out")
+        )
         self._graceful_wait(empty_queue=False)
 
     def graceful_finish(self):
@@ -64,7 +95,7 @@ class GracefulProcessPoolExecutorDebug:
     """
 
     def __init__(self, *args, **kwargs):
-        pass
+        self._graceful_exceptions_log = defaultdict(lambda: 0)
 
     def __enter__(self):
         return self
@@ -73,7 +104,16 @@ class GracefulProcessPoolExecutorDebug:
         pass
 
     def graceful_submit(self, *args, **kwargs):
-        args[0](*args[1:], **kwargs)
+        try:
+            args[0](*args[1:], **kwargs)
+        except Exception:
+            exc_info = sys.exc_info()
+            logging.error(exc_info)
+            logging.debug("".join(traceback.format_exception(*exc_info)))
+            self._graceful_exceptions_log[exc_info[0]] += 1
+            _record_failure(
+                kwargs.get("failure_log"), kwargs.get("f_out"), exc_info
+            )
 
     def graceful_finish(self):
         pass
@@ -83,7 +123,7 @@ class GracefulProcessPoolExecutorDebug:
 
     @property
     def exceptions_log(self):
-        return {}
+        return self._graceful_exceptions_log
 
 
 def random_seeder(seed):

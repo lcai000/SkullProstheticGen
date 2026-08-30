@@ -51,7 +51,13 @@ def compute_sdf(
 
     # Get distances
     logging.debug("Computing SDF approximation using {} points".format(surface_points))
+    surface_started = time.time()
     surface_points, face_indices = mesh.sample(count=surface_points, return_index=True)
+    logging.debug(
+        "Surface sampling completed in {:.1f} seconds".format(
+            time.time() - surface_started
+        )
+    )
 
     t0 = time.time()
     sdf, inds = KDTree(surface_points.astype(np.float64)).query(

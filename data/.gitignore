@@ -2,3 +2,4 @@
 *.obj
 *.3mf
 *.npz
+*.ply

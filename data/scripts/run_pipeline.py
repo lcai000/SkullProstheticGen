@@ -14,7 +14,7 @@ DEEPJOIN_DIR = REPO_ROOT / "deepjoin"
 
 
 def run(command, cwd, env):
-    print("\n$", " ".join(str(part) for part in command))
+    print("\n$", " ".join(str(part) for part in command), flush=True)
     subprocess.run(command, cwd=cwd, env=env, check=True)
 
 
@@ -30,6 +30,7 @@ def process_stage(args, operation, extra=()):
     if not split.exists():
         raise SystemExit(f"missing split file: {split}; run prepare first")
     env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
     env["DATADIR"] = str(dataset)
     env["DEEPJOIN_SAMPLE_POINTS"] = str(args.sample_points)
     env["DEEPJOIN_SDF_SURFACE_POINTS"] = str(args.sdf_surface_points)
@@ -38,6 +39,7 @@ def process_stage(args, operation, extra=()):
     )
     command = [
         sys.executable,
+        "-u",
         "-m",
         "processor.process",
         dataset,
@@ -48,8 +50,24 @@ def process_stage(args, operation, extra=()):
         "--breaks",
         str(args.breaks),
     ] + list(extra)
+    if args.debug:
+        command.append("--debug")
+    if args.quiet:
+        command.append("--quiet")
+    if args.logfile:
+        command.extend(["--log", str(args.logfile.resolve())])
+    if args.failure_log:
+        command.extend(["--failure-log", str(args.failure_log.resolve())])
     if args.overwrite:
         command.append("--overwrite")
+    print(
+        "Starting {} stage: {} break(s) each, {} worker(s)".format(
+            operation.replace("process_", ""),
+            args.breaks,
+            args.threads,
+        ),
+        flush=True,
+    )
     run(command, FRACTURING_DIR, env)
 
 
@@ -237,6 +255,25 @@ def add_common(parser):
         help="Points per inside/outside test batch. Lower values reduce peak RAM.",
     )
     parser.add_argument("--overwrite", action="store_true")
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        help="Show detailed per-object and per-stage processing logs.",
+    )
+    parser.add_argument("--quiet", action="store_true", help="Show warnings only.")
+    parser.add_argument(
+        "--log",
+        dest="logfile",
+        type=Path,
+        help="Also write processor logs to this file.",
+    )
+    parser.add_argument(
+        "--failure-log",
+        dest="failure_log",
+        type=Path,
+        default=REPO_ROOT / "spline_failures.log",
+        help="File for failed jobs (default: spline_failures.log).",
+    )
 
 
 def main():

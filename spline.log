@@ -1,0 +1,33 @@
+INFO - Performing the following operations: ['process_spline']
+INFO - Using 1 thread(s)
+INFO - Using splits file: /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/split.json
+INFO - Loading saved data from splits file /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/split.json
+INFO - Building subdirectories ...
+INFO - Root dir at /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset
+INFO - Processing 18 objects
+INFO - 13 train objects, 5 test objects
+INFO - 1 classes
+DEBUG - Skipping existing spline output: /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/objects/0008_obj_1_12140_skull_v3_l2_obj/fractures/000/model_spline_0_sdf.npz
+DEBUG - Skipping existing spline output: /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/objects/0008_obj_1_12140_skull_v3_l2_obj/fractures/001/model_spline_1_sdf.npz
+DEBUG - Skipping existing spline output: /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/objects/0008_obj_1_12140_skull_v3_l2_obj/fractures/002/model_spline_2_sdf.npz
+DEBUG - Queueing spline job: 0008_obj_1_12140_skull_v3_l2_obj break 3
+INFO - Spline start: /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/objects/0008_obj_1_12140_skull_v3_l2_obj/fractures/003/model_spline_3_sdf.npz
+DEBUG - Loaded spline inputs in 0.1s: broken=32312 vertices/64516 faces, restoration=7364 vertices/14724 faces, samples=100000
+DEBUG - Computing fracture points for meshes with size 32312 and 7364 ...
+DEBUG - Fitting thin_plate spline RBF on 7311 fracture points ...
+DEBUG - thin_plate RBF fit completed in 3.0s
+DEBUG - thin_plate plane sampling completed in 1.5s (16,384 points)
+DEBUG - Computing spline occupancy for 100000 sample points, 32312 broken vertices, and 7364 restoration vertices ...
+DEBUG - Computed thin_plate spline fit with accuracy: 0.8158332493194879
+DEBUG - Computing fracture points for meshes with size 32312 and 7364 ...
+DEBUG - Fitting linear spline RBF on 7311 fracture points ...
+DEBUG - linear RBF fit completed in 2.7s
+DEBUG - linear plane sampling completed in 0.6s (16,384 points)
+DEBUG - Computing spline occupancy for 100000 sample points, 32312 broken vertices, and 7364 restoration vertices ...
+DEBUG - Computed linear spline fit with accuracy: 0.8198911180562557
+DEBUG - Computing fracture points for meshes with size 32312 and 7364 ...
+DEBUG - Fitting inverse spline RBF on 7311 fracture points ...
+DEBUG - inverse RBF fit completed in 1.2s
+DEBUG - inverse plane sampling completed in 0.3s (16,384 points)
+DEBUG - Computing spline occupancy for 100000 sample points, 32312 broken vertices, and 7364 restoration vertices ...
+DEBUG - Computed inverse spline fit with accuracy: 0.8160096783949995

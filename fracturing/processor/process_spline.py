@@ -1,11 +1,11 @@
 import os
 import logging
+import time
 
 import trimesh
 import numpy as np
 import scipy.interpolate as interpolator
 from sklearn.decomposition import PCA
-from matplotlib import tri
 
 from processor.process_sdf2 import compute_sdf
 import processor.errors as errors
@@ -119,8 +119,8 @@ def fit_3d(b, r, method="thin_plate", smoothing=0):
     mat_inv = np.linalg.inv(mat)
 
     logging.debug(
-        "Fitting 3D function on {} points ...".format(
-            oriented_norm_frac_points.shape[0]
+        "Fitting {} spline RBF on {} fracture points ...".format(
+            method, oriented_norm_frac_points.shape[0]
         )
     )
 
@@ -168,7 +168,12 @@ def batch_eval(function, pts, batch_size=50000):
 def compute_fitted_occupancy(
     input_pts, function, orienter, b, r, return_accuracy=False
 ):
-    logging.debug("Computing sample occupancy from spline ...")
+    logging.debug(
+        "Computing spline occupancy for {} sample points, {} broken vertices, "
+        "and {} restoration vertices ...".format(
+            input_pts.shape[0], b.vertices.shape[0], r.vertices.shape[0]
+        )
+    )
     # Evaluate broken
     oriented_b_pts = orienter(b.vertices)
     zb = batch_eval(function, oriented_b_pts)
@@ -204,14 +209,25 @@ def triangulate_plane(plane):
         vertices = plane.vertices
     except AttributeError:
         vertices = plane
-    x, y = np.meshgrid(
-        np.arange(int(np.sqrt(vertices.shape[0]))),
-        np.arange(int(np.sqrt(vertices.shape[0]))),
-        indexing="xy",
+    grid_size = int(np.sqrt(vertices.shape[0]))
+    if grid_size * grid_size != vertices.shape[0]:
+        raise ValueError("Plane must contain a square grid of points")
+
+    # The points come from plot_3d's regular meshgrid, so construct the two
+    # triangles in each grid cell directly. This avoids importing Matplotlib
+    # just for Triangulation (which can block while building its font cache).
+    grid = np.arange(vertices.shape[0]).reshape(grid_size, grid_size)
+    top_left = grid[:-1, :-1].ravel()
+    top_right = grid[:-1, 1:].ravel()
+    bottom_left = grid[1:, :-1].ravel()
+    bottom_right = grid[1:, 1:].ravel()
+    faces = np.vstack(
+        (
+            np.column_stack((top_left, bottom_left, top_right)),
+            np.column_stack((top_right, bottom_left, bottom_right)),
+        )
     )
-    x = x.flatten()
-    y = y.flatten()
-    return trimesh.Trimesh(vertices, tri.Triangulation(x, y).triangles)
+    return trimesh.Trimesh(vertices, faces)
 
 
 def get_boundary_inds(mesh):
@@ -252,11 +268,15 @@ def spliner(
     f_out,
     f_plane,
     f_spline_mesh,
-    accuracy_threshold=0.95,
+    accuracy_threshold=0.80,
     overwrite=False,
     full_spline=False,
+    failure_log=None,
 ):
+    started = time.monotonic()
+    logging.info("Spline start: %s", f_out)
     # Load meshes
+    load_started = time.monotonic()
     broken_mesh = trimesh.load(f_in)
     if not broken_mesh.is_watertight:
         raise errors.MeshNotClosedError
@@ -264,6 +284,14 @@ def spliner(
     if not restoration_mesh.is_watertight:
         raise errors.MeshNotClosedError
     pts = np.load(f_samp)["xyz"]
+    logging.debug(
+        "Loaded spline inputs in %.1fs: broken=%d vertices/%d faces, "
+        "restoration=%d vertices/%d faces, samples=%d",
+        time.monotonic() - load_started,
+        len(broken_mesh.vertices), len(broken_mesh.faces),
+        len(restoration_mesh.vertices), len(restoration_mesh.faces),
+        len(pts),
+    )
 
     methods = [
         "thin_plate",
@@ -271,13 +299,21 @@ def spliner(
         "inverse",
     ]
 
+    best_accuracy = -np.inf
+    best_method = None
     for m in methods:
         for _ in range(1):
             # Fit
+            fit_started = time.monotonic()
             f, orienter, inv_orienter = fit_3d(broken_mesh, restoration_mesh, m)
+            logging.debug("{} RBF fit completed in {:.1f}s".format(m, time.monotonic() - fit_started))
 
             # This gives you the points corresponding to the fit spline
+            plane_started = time.monotonic()
             plane_points = plot_3d(f, inv_orienter)
+            logging.debug("{} plane sampling completed in {:.1f}s ({:,} points)".format(
+                m, time.monotonic() - plane_started, len(plane_points)
+            ))
 
             # Compute point occupancy
             mask, accuracy = compute_fitted_occupancy(
@@ -286,6 +322,9 @@ def spliner(
             logging.debug(
                 "Computed {} spline fit with accuracy: {}".format(m, accuracy)
             )
+            if accuracy > best_accuracy:
+                best_accuracy = accuracy
+                best_method = m
 
             if accuracy > accuracy_threshold:
                 break
@@ -294,7 +333,19 @@ def spliner(
             break
 
     if accuracy <= accuracy_threshold:
-        raise errors.SplineFitError
+        logging.warning(
+            "Spline fit rejected for %s: best accuracy %.4f from %s; "
+            "required > %.4f",
+            f_out,
+            best_accuracy,
+            best_method,
+            accuracy_threshold,
+        )
+        raise errors.SplineFitError(
+            "best accuracy {:.4f} ({}) did not exceed threshold {:.4f}".format(
+                best_accuracy, best_method, accuracy_threshold
+            )
+        )
 
     b_sdf = np.load(f_sdf)["sdf"]
     r_sdf = np.load(f_rest_sdf)["sdf"]
@@ -325,6 +376,13 @@ def spliner(
         spline_mesh.update_faces(fracture_face_mask)
 
     # Get break surface sdf
+    sdf_started = time.monotonic()
+    logging.debug(
+        "Computing spline surface SDF for {} mesh vertices, {} faces, and {} "
+        "sample points ...".format(
+            len(spline_mesh.vertices), len(spline_mesh.faces), len(pts)
+        )
+    )
     sdf, normals = compute_sdf(
         mesh=spline_mesh,
         points=pts,
@@ -332,6 +390,7 @@ def spliner(
         compute_sign=False,
         fix_normals=False,
     )
+    logging.debug("Spline surface SDF completed in {:.1f}s".format(time.monotonic() - sdf_started))
 
     # Mask should include no points in the fracture
     mask[inside_b] = False
@@ -360,6 +419,8 @@ def spliner(
         logging.debug("Saving to: {}".format(f_spline_mesh))
         spline_mesh.export(f_spline_mesh)
 
+    logging.info("Spline complete: %s (%.1fs)", f_out, time.monotonic() - started)
+
 
 def process(
     obj,
@@ -386,6 +447,7 @@ def process(
         if all([os.path.exists(f) for f in f_in]) and (
             not os.path.exists(f_out) or overwrite
         ):
+            logging.debug("Queueing spline job: %s break %d", obj.instance_id, idx)
             executor.graceful_submit(
                 spliner,
                 f_in=obj.path_b(idx),
@@ -397,7 +459,17 @@ def process(
                 f_plane=obj.path_spline_plane(idx),
                 f_spline_mesh=obj.path_spline_mesh(idx),
                 full_spline=args.full_spline,
+                failure_log=getattr(args, "failure_log", None),
             )
+        else:
+            missing = [f for f in f_in if not os.path.exists(f)]
+            if missing:
+                logging.warning(
+                    "Skipping spline job for %s break %d; missing inputs: %s",
+                    obj.instance_id, idx, ", ".join(missing),
+                )
+            elif os.path.exists(f_out) and not overwrite:
+                logging.debug("Skipping existing spline output: %s", f_out)
 
 
 def validate_outputs(

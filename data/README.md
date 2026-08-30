@@ -372,6 +372,24 @@ Packaging uses `--use_spline`, so every valid fracture needs a spline SDF:
 
 This creates `model_spline_0_sdf.npz`, `model_spline_0_plane.ply`, and `model_spline_0_mesh.ply` in each fracture directory. It requires broken/restoration meshes, their SDFs, and sampled points.
 
+Failed fractures are skipped so the remaining dataset can continue processing.
+Failures are appended to `spline_failures.log` by default. For detailed progress
+and timings, add `--debug`; to keep a persistent processor log, also add
+`--log spline.log`:
+
+```bash
+"$PYTHON" data/scripts/run_pipeline.py spline \
+  --dataset_dir "$DATASET_DIR" \
+  --category "$CATEGORY" \
+  --threads "$THREADS" \
+  --breaks "$BREAKS" \
+  --debug --log spline.log \
+  --failure-log spline_failures.log
+```
+
+The logs report input mesh sizes, RBF fitting, plane sampling, spline occupancy,
+surface sampling, SDF construction, skipped inputs, and total time per fracture.
+
 ## 11. Verify completeness
 
 For `M` objects and `B` breaks, expect `M` normalized/repaired/complete meshes and `M × B` sampled point sets, broken meshes, restoration meshes, complete SDFs, broken SDFs, restoration SDFs, and spline SDFs:

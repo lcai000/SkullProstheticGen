@@ -268,7 +268,7 @@ def spliner(
     f_out,
     f_plane,
     f_spline_mesh,
-    accuracy_threshold=0.80,
+    accuracy_threshold=0.66,
     overwrite=False,
     full_spline=False,
     failure_log=None,

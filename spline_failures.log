@@ -130,3 +130,51 @@ Traceback (most recent call last):
     )
 processor.errors.SplineFitError: best accuracy 0.7882 (linear) did not exceed threshold 0.8000
 
+[2026-08-30T16:47:58] /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/objects/0009_obj_1_human_skull/fractures/002/model_spline_2_sdf.npz
+SplineFitError: best accuracy 0.6640 (thin_plate) did not exceed threshold 0.7500
+Traceback (most recent call last):
+  File "/Users/lcai/Developer/AI3D/SkullProstheticGen/fracturing/processor/utils.py", line 108, in graceful_submit
+    args[0](*args[1:], **kwargs)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/lcai/Developer/AI3D/SkullProstheticGen/fracturing/processor/process_spline.py", line 344, in spliner
+    raise errors.SplineFitError(
+    ...<3 lines>...
+    )
+processor.errors.SplineFitError: best accuracy 0.6640 (thin_plate) did not exceed threshold 0.7500
+
+[2026-08-30T17:00:42] /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/objects/0015_obj_1/fractures/002/model_spline_2_sdf.npz
+SplineFitError: best accuracy 0.6977 (inverse) did not exceed threshold 0.7500
+Traceback (most recent call last):
+  File "/Users/lcai/Developer/AI3D/SkullProstheticGen/fracturing/processor/utils.py", line 108, in graceful_submit
+    args[0](*args[1:], **kwargs)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/lcai/Developer/AI3D/SkullProstheticGen/fracturing/processor/process_spline.py", line 344, in spliner
+    raise errors.SplineFitError(
+    ...<3 lines>...
+    )
+processor.errors.SplineFitError: best accuracy 0.6977 (inverse) did not exceed threshold 0.7500
+
+[2026-08-30T17:06:14] /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/objects/0015_obj_1/fractures/003/model_spline_3_sdf.npz
+SplineFitError: best accuracy 0.7191 (thin_plate) did not exceed threshold 0.7500
+Traceback (most recent call last):
+  File "/Users/lcai/Developer/AI3D/SkullProstheticGen/fracturing/processor/utils.py", line 108, in graceful_submit
+    args[0](*args[1:], **kwargs)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/lcai/Developer/AI3D/SkullProstheticGen/fracturing/processor/process_spline.py", line 344, in spliner
+    raise errors.SplineFitError(
+    ...<3 lines>...
+    )
+processor.errors.SplineFitError: best accuracy 0.7191 (thin_plate) did not exceed threshold 0.7500
+
+[2026-08-30T17:35:12] /Users/lcai/Developer/AI3D/SkullProstheticGen/data/files/objects/skull_dataset/objects/0001_medicalscan_skull_tn/fractures/000/model_spline_0_sdf.npz
+SplineFitError: best accuracy 0.6860 (inverse) did not exceed threshold 0.7500
+Traceback (most recent call last):
+  File "/Users/lcai/Developer/AI3D/SkullProstheticGen/fracturing/processor/utils.py", line 108, in graceful_submit
+    args[0](*args[1:], **kwargs)
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/lcai/Developer/AI3D/SkullProstheticGen/fracturing/processor/process_spline.py", line 344, in spliner
+    raise errors.SplineFitError(
+    ...<3 lines>...
+    )
+processor.errors.SplineFitError: best accuracy 0.6860 (inverse) did not exceed threshold 0.7500
+

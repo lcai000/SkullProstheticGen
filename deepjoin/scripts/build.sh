@@ -10,6 +10,11 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 PYTHON="${PYTHON:-$ROOT_DIR/venv/bin/python}"
 
+# build_n.py imports DeepJoin's core package and the shared fracture-processing
+# package. Keep these imports working when the script is launched from any
+# directory or through data/scripts/run_pipeline.py.
+export PYTHONPATH="$ROOT_DIR/deepjoin/python:$ROOT_DIR/fracturing${PYTHONPATH:+:$PYTHONPATH}"
+
 "$PYTHON" "$SCRIPT_DIR/../python/build_n.py" \
     "$ROOTDIR" \
     "$SPLITSFILE" \

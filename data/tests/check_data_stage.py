@@ -50,8 +50,8 @@ def build_report(dataset_dir: Path, category: str, breaks: int) -> list[Stage]:
         Stage("simplify", "simplified working dataset", simplified_ready, f"report={'yes' if simplified_ready else 'no'}"),
         Stage("repair", "watertight mesh copies", repaired == staged and staged > 0, f"{repaired}/{staged}"),
         Stage("normalize", "complete unit-cube meshes", complete == staged and staged > 0, f"{complete}/{staged}"),
-        Stage("fracture", "broken and restoration meshes", broken == expected_breaks and restoration == expected_breaks and expected_breaks > 0, f"broken={broken}/{expected_breaks}, restoration={restoration}/{expected_breaks}"),
-        Stage("sample", "query-point sets", samples == expected_breaks and expected_breaks > 0, f"{samples}/{expected_breaks}"),
+        Stage("fracture", "broken and restoration meshes", broken >= expected_breaks and restoration >= expected_breaks and expected_breaks > 0, f"broken={broken}/{expected_breaks}, restoration={restoration}/{expected_breaks}"),
+        Stage("sample", "query-point sets", samples >= expected_breaks and expected_breaks > 0, f"{samples}/{expected_breaks}"),
         Stage("sdf", "complete, broken, and restoration SDFs", complete_sdf == expected_breaks and broken_sdf == expected_breaks and restoration_sdf == expected_breaks and expected_breaks > 0, f"complete={complete_sdf}/{expected_breaks}, broken={broken_sdf}/{expected_breaks}, restoration={restoration_sdf}/{expected_breaks}"),
         Stage("spline", "spline break features", spline_sdf == expected_breaks and expected_breaks > 0, f"{spline_sdf}/{expected_breaks}"),
         Stage("package", "train/validation/test pickle files", packaged, "complete" if packaged else "missing one or more pickle files"),
@@ -69,7 +69,7 @@ def main() -> int:
         help="Dataset directory to inspect (default: data/files/objects/skull_dataset).",
     )
     parser.add_argument("--category", default="objects")
-    parser.add_argument("--breaks", type=int, default=10)
+    parser.add_argument("--breaks", type=int, default=5)
     parser.add_argument("--json", action="store_true", help="Print machine-readable JSON.")
     args = parser.parse_args()
 

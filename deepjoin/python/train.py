@@ -280,12 +280,20 @@ def get_mean_latent_vector_magnitude_list(latent_vector_list):
 
 
 def append_parameter_magnitudes(param_mag_log, model):
+    names = []
+    magnitudes = []
     for name, param in model.named_parameters():
         if len(name) > 7 and name[:7] == "module.":
             name = name[7:]
-        if name not in param_mag_log.keys():
+        names.append(name)
+        magnitudes.append(param.detach().norm())
+
+    # Fetch all magnitudes with a single device synchronization.
+    values = torch.stack(magnitudes).cpu().tolist()
+    for name, value in zip(names, values):
+        if name not in param_mag_log:
             param_mag_log[name] = []
-        param_mag_log[name].append(param.data.norm().item())
+        param_mag_log[name].append(value)
 
 
 def main_function(experiment_directory, continue_from, batch_split):
@@ -481,6 +489,7 @@ def main_function(experiment_directory, continue_from, batch_split):
         drop_last=True,
         pin_memory=True,
         persistent_workers=num_data_loader_threads > 0,
+        prefetch_factor=4 if num_data_loader_threads > 0 else None,
     )
 
     if val_every is not None:
@@ -492,6 +501,7 @@ def main_function(experiment_directory, continue_from, batch_split):
             drop_last=True,
             pin_memory=True,
             persistent_workers=num_data_loader_threads > 0,
+            prefetch_factor=4 if num_data_loader_threads > 0 else None,
         )
 
     logging.debug("torch num_threads: {}".format(torch.get_num_threads()))
@@ -505,7 +515,7 @@ def main_function(experiment_directory, continue_from, batch_split):
     # >>> begin update: added break lat vec
     lat_vecs = torch.nn.Embedding(
         sdf_dataset.num_instances, latent_size, max_norm=code_bound
-    )
+    ).cuda()
     torch.nn.init.normal_(
         lat_vecs.weight.data,
         0.0,
@@ -520,7 +530,7 @@ def main_function(experiment_directory, continue_from, batch_split):
     if val_every is not None:
         lat_vecs_val = torch.nn.Embedding(
             val_dataset.num_instances, latent_size, max_norm=code_bound
-        )
+        ).cuda()
         torch.nn.init.normal_(
             lat_vecs_val.weight.data,
             0.0,
@@ -530,7 +540,7 @@ def main_function(experiment_directory, continue_from, batch_split):
 
     tool_lat_vecs = torch.nn.Embedding(
         sdf_dataset.num_instances, tool_latent_size, max_norm=code_bound
-    )
+    ).cuda()
     torch.nn.init.normal_(
         tool_lat_vecs.weight.data,
         0.0,
@@ -546,7 +556,7 @@ def main_function(experiment_directory, continue_from, batch_split):
     if val_every is not None:
         tool_lat_vecs_val = torch.nn.Embedding(
             val_dataset.num_instances, tool_latent_size, max_norm=code_bound
-        )
+        ).cuda()
         torch.nn.init.normal_(
             tool_lat_vecs_val.weight.data,
             0.0,
@@ -865,10 +875,16 @@ def main_function(experiment_directory, continue_from, batch_split):
                     # n_plots=16, min_max=(-0.1, 0.1)).savefig("r_n_pred.png")
                     # exit()
 
-                    batch_vecs = lvecs(indices[i])
-                    tool_batch_vecs = tvecs(tool_indices[i])
+                    xyz_i = xyz[i].cuda(non_blocking=True)
+                    normals_i = [n[i].cuda(non_blocking=True) for n in normals]
+                    gts_i = [g[i].cuda(non_blocking=True) for g in gts]
+                    indices_i = indices[i].cuda(non_blocking=True)
+                    tool_indices_i = tool_indices[i].cuda(non_blocking=True)
 
-                    input = torch.cat([batch_vecs, tool_batch_vecs, xyz[i]], dim=1)
+                    batch_vecs = lvecs(indices_i)
+                    tool_batch_vecs = tvecs(tool_indices_i)
+
+                    input = torch.cat([batch_vecs, tool_batch_vecs, xyz_i], dim=1)
 
                     (
                         c_x,
@@ -883,7 +899,7 @@ def main_function(experiment_directory, continue_from, batch_split):
                         b_n,
                         r_n,
                         t_n,
-                    ) = decoder(input.cuda(non_blocking=True))
+                    ) = decoder(input)
 
                     if enforce_minmax:
                         c_sdf = torch.clamp(c_sdf, minT, maxT)
@@ -891,15 +907,10 @@ def main_function(experiment_directory, continue_from, batch_split):
                         r_sdf = torch.clamp(r_sdf, minT, maxT)
                         t_sdf = torch.clamp(t_sdf, minT, maxT)
 
-                    cn_gt, bn_gt, rn_gt, tn_gt = [
-                        n[i].cuda(non_blocking=True) for n in normals
-                    ]
+                    cn_gt, bn_gt, rn_gt, tn_gt = normals_i
 
                     c_gt, b_gt, r_gt, t_gt = [
-                        core.reconstruct.tensor_sdf_to_occ(g[i]).cuda(
-                            non_blocking=True
-                        )
-                        for g in gts
+                        core.reconstruct.tensor_sdf_to_occ(g) for g in gts_i
                     ]
 
                     loss_c = (loss_bce_with_logits(c_x, c_gt)) / num_sdf_samples
@@ -932,9 +943,7 @@ def main_function(experiment_directory, continue_from, batch_split):
                         )
                         norm_loss = norm_loss + t_n_loss
 
-                    c_gt, b_gt, r_gt, t_gt = [
-                        g[i].cuda(non_blocking=True) for g in gts
-                    ]
+                    c_gt, b_gt, r_gt, t_gt = gts_i
 
                     loss_c_sdf = (
                         (loss_l1(c_sdf, c_gt)) / num_sdf_samples * lambda_sdf_loss
@@ -972,49 +981,51 @@ def main_function(experiment_directory, continue_from, batch_split):
                             * l1_size_loss
                         ) / num_sdf_samples
 
-                        chunk_loss = chunk_loss + reg_loss.cuda()
+                        chunk_loss = chunk_loss + reg_loss
+                    else:
+                        reg_loss = torch.zeros((), device=chunk_loss.device)
+
+                    # Launch backward before reading losses on the CPU. Reading all
+                    # scalar losses at once causes one synchronization per chunk.
+                    chunk_loss.backward()
+
+                    loss_tensors = {
+                        "loss_total": chunk_loss,
+                        "loss_occ": chunk_loss_occ,
+                        "loss_sdf": chunk_loss_sdf,
+                        "loss_n": norm_loss,
+                        "loss_reg": reg_loss,
+                        "loss_c_occ": loss_c,
+                        "loss_c_sdf": loss_c_sdf,
+                        "loss_c_n": c_n_loss,
+                    }
+                    if use_rb_loss:
+                        loss_tensors.update(
+                            loss_rb_occ=loss_rb,
+                            loss_rb_sdf=loss_rb_sdf,
+                            loss_rb_n=rb_n_loss,
+                        )
+                    if use_break_loss:
+                        loss_tensors.update(
+                            loss_t_occ=loss_t,
+                            loss_t_sdf=loss_t_sdf,
+                            loss_t_n=t_n_loss,
+                        )
+                    loss_names = list(loss_tensors)
+                    loss_numbers = torch.stack(
+                        [loss_tensors[name].detach() for name in loss_names]
+                    ).cpu().tolist()
+                    loss_values = dict(zip(loss_names, loss_numbers))
 
                     log_dict["epoch"].append(epoch)
-                    log_dict[phase + "_loss_total"].append(chunk_loss.item())
-                    log_dict[phase + "_loss_occ"].append(chunk_loss_occ.item())
-                    log_dict[phase + "_loss_sdf"].append(chunk_loss_sdf.item())
-                    log_dict[phase + "_loss_n"].append(norm_loss.item())
-                    log_dict[phase + "_loss_reg"].append(reg_loss.item())
-                    log_dict[phase + "_loss_c_occ"].append(loss_c.item())
-                    log_dict[phase + "_loss_c_sdf"].append(loss_c_sdf.item())
-                    log_dict[phase + "_loss_c_n"].append(c_n_loss.item())
-                    if use_rb_loss:
-                        log_dict[phase + "_loss_rb_occ"].append(loss_rb.item())
-                        log_dict[phase + "_loss_rb_sdf"].append(loss_rb_sdf.item())
-                        log_dict[phase + "_loss_rb_n"].append(rb_n_loss.item())
-                    if use_break_loss:
-                        log_dict[phase + "_loss_t_occ"].append(loss_t.item())
-                        log_dict[phase + "_loss_t_sdf"].append(loss_t_sdf.item())
-                        log_dict[phase + "_loss_t_n"].append(t_n_loss.item())
+                    for loss_name, loss_value in loss_values.items():
+                        log_dict[phase + "_" + loss_name].append(loss_value)
 
                     if (neptune_name is not None) and (ticker == 0):
-                        neptune.log_metric(phase + "_loss_total", chunk_loss.item())
-
-                        neptune.log_metric(phase + "_loss_occ", chunk_loss_occ.item())
-                        neptune.log_metric(phase + "_loss_sdf", chunk_loss_sdf.item())
-                        neptune.log_metric(phase + "_loss_n", norm_loss.item())
-                        neptune.log_metric(phase + "_loss_reg", reg_loss.item())
-
-                        neptune.log_metric(phase + "_loss_c_occ", loss_c.item())
-                        neptune.log_metric(phase + "_loss_c_sdf", loss_c_sdf.item())
-                        neptune.log_metric(phase + "_loss_c_n", c_n_loss.item())
-
-                        if use_rb_loss:
-                            neptune.log_metric(phase + "_loss_rb_occ", loss_rb.item())
+                        for loss_name, loss_value in loss_values.items():
                             neptune.log_metric(
-                                phase + "_loss_rb_sdf", loss_rb_sdf.item()
+                                phase + "_" + loss_name, loss_value
                             )
-                            neptune.log_metric(phase + "_loss_rb_n", rb_n_loss.item())
-
-                        if use_break_loss:
-                            neptune.log_metric(phase + "_loss_t_occ", loss_t.item())
-                            neptune.log_metric(phase + "_loss_t_sdf", loss_t_sdf.item())
-                            neptune.log_metric(phase + "_loss_t_n", t_n_loss.item())
 
                         _error_cn = torch.abs(
                             c_n.cpu().detach() - normals[0][i],
@@ -1076,8 +1087,7 @@ def main_function(experiment_directory, continue_from, batch_split):
                         neptune.log_metric(phase + "_error_t_sdf", _error_t_sdf)
                     # >>> end update
 
-                    chunk_loss.backward()
-                    batch_loss += chunk_loss.item()
+                    batch_loss += loss_values["loss_total"]
 
                     ticker += 1
 

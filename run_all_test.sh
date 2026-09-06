@@ -98,7 +98,7 @@ for object_entry in "${TEST_OBJECTS[@]}"; do
     IFS=$'\t' read -r category instance_id <<< "$object_entry"
     fracture_root="$DATASET_DIR/$category/$instance_id/fractures"
 
-    mapfile -t meshes < <(find "$fracture_root" -mindepth 2 -maxdepth 2 -type f -name 'model_r_*.obj' -print 2>/dev/null | sort)
+    mapfile -t meshes < <(find "$fracture_root" -mindepth 2 -maxdepth 2 -type f -name 'model_b_*.obj' -print 2>/dev/null | sort)
     if (( ${#meshes[@]} == 0 )); then
         echo "Warning: no fractured meshes found for $category/$instance_id" >&2
         continue

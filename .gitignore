@@ -1,0 +1,30 @@
+# Virtual environmnet
+venv
+
+# Environment variables
+*.env
+
+# 3rd party libraries
+libs
+
+# Python files
+*.pyc
+*__pycache__
+
+# Machine-specific constants
+constants.sh
+
+# All temp files
+*temp*
+
+# Experiments directory
+deepjoin/experiments*
+output
+input
+
+# Mac OS
+.DS_Store
+
+# Generated dataset reports
+data/files/objects/skull_dataset/simplification_report.json
+data/files/objects/skull_dataset/watertight_report.json

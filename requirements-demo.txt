@@ -1,0 +1,21 @@
+# Runtime dependencies for the single-object cup inference workflow.
+# Keep these unpinned so pip can select wheels for the active Python version.
+numpy
+scipy
+scikit-image
+scikit-learn
+matplotlib
+opencv-python
+Pillow
+imageio
+networkx
+trimesh
+pymeshfix
+vedo
+torch
+tqdm
+pyglet
+PyOpenGL
+rtree
+shapely
+fast-simplification

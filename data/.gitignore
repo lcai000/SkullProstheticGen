@@ -1,0 +1,11 @@
+*.stl
+*.obj
+*.3mf
+*.npz
+*.ply
+files/objects/skull_dataset/*_train.pkl
+files/objects/skull_dataset/*_val.pkl
+files/objects/skull_dataset/*_test.pkl
+files/objects/skull_dataset/*_train_index.json
+files/objects/skull_dataset/*_val_index.json
+files/objects/skull_dataset/*_test_index.json

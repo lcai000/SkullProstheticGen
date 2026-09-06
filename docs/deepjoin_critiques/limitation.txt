@@ -1,0 +1,2 @@
+not zero shot model
+requires training data per each new type of object

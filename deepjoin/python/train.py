@@ -336,11 +336,16 @@ def main_function(experiment_directory, continue_from, batch_split):
             experiment_directory, "latest_tool.pth", tool_lat_vecs, epoch
         )
 
-        save_optimizer(experiment_directory, "latest_val.pth", optimizer_all_val, epoch)
-        save_latent_vectors(experiment_directory, "latest_val.pth", lat_vecs_val, epoch)
-        save_latent_vectors(
-            experiment_directory, "latest_tool_val.pth", tool_lat_vecs_val, epoch
-        )
+        if val_every is not None:
+            save_optimizer(
+                experiment_directory, "latest_val.pth", optimizer_all_val, epoch
+            )
+            save_latent_vectors(
+                experiment_directory, "latest_val.pth", lat_vecs_val, epoch
+            )
+            save_latent_vectors(
+                experiment_directory, "latest_tool_val.pth", tool_lat_vecs_val, epoch
+            )
 
     def save_checkpoints(epoch):
 
@@ -352,15 +357,19 @@ def main_function(experiment_directory, continue_from, batch_split):
             experiment_directory, str(epoch) + "_tool.pth", tool_lat_vecs, epoch
         )
 
-        save_optimizer(
-            experiment_directory, str(epoch) + "_val.pth", optimizer_all_val, epoch
-        )
-        save_latent_vectors(
-            experiment_directory, str(epoch) + "_val.pth", lat_vecs_val, epoch
-        )
-        save_latent_vectors(
-            experiment_directory, str(epoch) + "_tool_val.pth", tool_lat_vecs_val, epoch
-        )
+        if val_every is not None:
+            save_optimizer(
+                experiment_directory, str(epoch) + "_val.pth", optimizer_all_val, epoch
+            )
+            save_latent_vectors(
+                experiment_directory, str(epoch) + "_val.pth", lat_vecs_val, epoch
+            )
+            save_latent_vectors(
+                experiment_directory,
+                str(epoch) + "_tool_val.pth",
+                tool_lat_vecs_val,
+                epoch,
+            )
 
     def signal_handler(sig, frame):
         logging.info("Stopping early...")
@@ -391,7 +400,12 @@ def main_function(experiment_directory, continue_from, batch_split):
     assert not specs["UseOccupancy"]
     # >>> begin update: these are no longer needed
     clamp_dist = specs["ClampingDistance"]
-    val_every = specs.setdefault("ValEvery", None)
+    val_every = specs.get("ValEvery")
+    if val_every is not None:
+        if isinstance(val_every, bool) or not isinstance(val_every, int):
+            raise ValueError("ValEvery must be a positive integer or null")
+        if val_every <= 0:
+            raise ValueError("ValEvery must be a positive integer or null")
     minT = -clamp_dist
     maxT = clamp_dist
     enforce_minmax = True
@@ -423,8 +437,9 @@ def main_function(experiment_directory, continue_from, batch_split):
 
     logging.info("training with {} GPU(s)".format(torch.cuda.device_count()))
 
-    # if torch.cuda.device_count() > 1:
-    decoder = torch.nn.DataParallel(decoder)
+    # DataParallel adds scatter/gather overhead and provides no benefit on one GPU.
+    if torch.cuda.device_count() > 1:
+        decoder = torch.nn.DataParallel(decoder)
 
     num_epochs = specs["NumEpochs"]
     log_frequency = get_spec_with_default(specs, "LogFrequency", 10)
@@ -464,6 +479,8 @@ def main_function(experiment_directory, continue_from, batch_split):
         shuffle=True,
         num_workers=num_data_loader_threads,
         drop_last=True,
+        pin_memory=True,
+        persistent_workers=num_data_loader_threads > 0,
     )
 
     if val_every is not None:
@@ -473,6 +490,8 @@ def main_function(experiment_directory, continue_from, batch_split):
             shuffle=True,
             num_workers=num_data_loader_threads,
             drop_last=True,
+            pin_memory=True,
+            persistent_workers=num_data_loader_threads > 0,
         )
 
     logging.debug("torch num_threads: {}".format(torch.get_num_threads()))
@@ -498,14 +517,16 @@ def main_function(experiment_directory, continue_from, batch_split):
         )
     )
 
-    lat_vecs_val = torch.nn.Embedding(
-        val_dataset.num_instances, latent_size, max_norm=code_bound
-    )
-    torch.nn.init.normal_(
-        lat_vecs_val.weight.data,
-        0.0,
-        get_spec_with_default(specs, "CodeInitStdDev", 1.0) / math.sqrt(latent_size),
-    )
+    if val_every is not None:
+        lat_vecs_val = torch.nn.Embedding(
+            val_dataset.num_instances, latent_size, max_norm=code_bound
+        )
+        torch.nn.init.normal_(
+            lat_vecs_val.weight.data,
+            0.0,
+            get_spec_with_default(specs, "CodeInitStdDev", 1.0)
+            / math.sqrt(latent_size),
+        )
 
     tool_lat_vecs = torch.nn.Embedding(
         sdf_dataset.num_instances, tool_latent_size, max_norm=code_bound
@@ -522,15 +543,16 @@ def main_function(experiment_directory, continue_from, batch_split):
         )
     )
 
-    tool_lat_vecs_val = torch.nn.Embedding(
-        val_dataset.num_instances, tool_latent_size, max_norm=code_bound
-    )
-    torch.nn.init.normal_(
-        tool_lat_vecs_val.weight.data,
-        0.0,
-        get_spec_with_default(specs, "CodeInitStdDev", 1.0)
-        / math.sqrt(tool_latent_size),
-    )
+    if val_every is not None:
+        tool_lat_vecs_val = torch.nn.Embedding(
+            val_dataset.num_instances, tool_latent_size, max_norm=code_bound
+        )
+        torch.nn.init.normal_(
+            tool_lat_vecs_val.weight.data,
+            0.0,
+            get_spec_with_default(specs, "CodeInitStdDev", 1.0)
+            / math.sqrt(tool_latent_size),
+        )
 
     # >>> end update
 
@@ -558,18 +580,19 @@ def main_function(experiment_directory, continue_from, batch_split):
             },
         ]
     )
-    optimizer_all_val = torch.optim.Adam(
-        [
-            {
-                "params": lat_vecs_val.parameters(),
-                "lr": lr_schedules[1].get_learning_rate(0),
-            },
-            {
-                "params": tool_lat_vecs_val.parameters(),
-                "lr": lr_schedules[2].get_learning_rate(0),
-            },
-        ]
-    )
+    if val_every is not None:
+        optimizer_all_val = torch.optim.Adam(
+            [
+                {
+                    "params": lat_vecs_val.parameters(),
+                    "lr": lr_schedules[1].get_learning_rate(0),
+                },
+                {
+                    "params": tool_lat_vecs_val.parameters(),
+                    "lr": lr_schedules[2].get_learning_rate(0),
+                },
+            ]
+        )
     # >>> end update
 
     loss_log = []
@@ -619,19 +642,23 @@ def main_function(experiment_directory, continue_from, batch_split):
         lat_epoch = load_latent_vectors(
             experiment_directory, continue_from + "_tool.pth", tool_lat_vecs
         )
-        lat_epoch = load_latent_vectors(
-            experiment_directory, continue_from + "_val.pth", lat_vecs_val
-        )
-        lat_epoch = load_latent_vectors(
-            experiment_directory, continue_from + "_tool_val.pth", tool_lat_vecs_val
-        )
+        if val_every is not None:
+            lat_epoch = load_latent_vectors(
+                experiment_directory, continue_from + "_val.pth", lat_vecs_val
+            )
+            lat_epoch = load_latent_vectors(
+                experiment_directory,
+                continue_from + "_tool_val.pth",
+                tool_lat_vecs_val,
+            )
 
         optimizer_epoch = load_optimizer(
             experiment_directory, continue_from + ".pth", optimizer_all
         )
-        optimizer_epoch = load_optimizer(
-            experiment_directory, continue_from + "_val.pth", optimizer_all_val
-        )
+        if val_every is not None:
+            optimizer_epoch = load_optimizer(
+                experiment_directory, continue_from + "_val.pth", optimizer_all_val
+            )
 
         model_epoch = ws.load_model_parameters(
             experiment_directory, continue_from, decoder
@@ -706,13 +733,13 @@ def main_function(experiment_directory, continue_from, batch_split):
 
         # >>> being update: data is in a slightly different format
 
-        for phase, loader, lvecs, tvecs, optim in zip(
-            ["train", "val"],
-            [sdf_loader, val_loader],
-            [lat_vecs, lat_vecs_val],
-            [tool_lat_vecs, tool_lat_vecs_val],
-            [optimizer_all, optimizer_all_val],
-        ):
+        phases = [("train", sdf_loader, lat_vecs, tool_lat_vecs, optimizer_all)]
+        if val_every is not None and epoch % val_every == 0:
+            phases.append(
+                ("val", val_loader, lat_vecs_val, tool_lat_vecs_val, optimizer_all_val)
+            )
+
+        for phase, loader, lvecs, tvecs, optim in phases:
 
             if phase == "val":
                 decoder.eval()
@@ -856,7 +883,7 @@ def main_function(experiment_directory, continue_from, batch_split):
                         b_n,
                         r_n,
                         t_n,
-                    ) = decoder(input.cuda())
+                    ) = decoder(input.cuda(non_blocking=True))
 
                     if enforce_minmax:
                         c_sdf = torch.clamp(c_sdf, minT, maxT)
@@ -864,10 +891,15 @@ def main_function(experiment_directory, continue_from, batch_split):
                         r_sdf = torch.clamp(r_sdf, minT, maxT)
                         t_sdf = torch.clamp(t_sdf, minT, maxT)
 
-                    cn_gt, bn_gt, rn_gt, tn_gt = [n[i].cuda() for n in normals]
+                    cn_gt, bn_gt, rn_gt, tn_gt = [
+                        n[i].cuda(non_blocking=True) for n in normals
+                    ]
 
                     c_gt, b_gt, r_gt, t_gt = [
-                        core.reconstruct.tensor_sdf_to_occ(g[i]).cuda() for g in gts
+                        core.reconstruct.tensor_sdf_to_occ(g[i]).cuda(
+                            non_blocking=True
+                        )
+                        for g in gts
                     ]
 
                     loss_c = (loss_bce_with_logits(c_x, c_gt)) / num_sdf_samples
@@ -900,7 +932,9 @@ def main_function(experiment_directory, continue_from, batch_split):
                         )
                         norm_loss = norm_loss + t_n_loss
 
-                    c_gt, b_gt, r_gt, t_gt = [g[i].cuda() for g in gts]
+                    c_gt, b_gt, r_gt, t_gt = [
+                        g[i].cuda(non_blocking=True) for g in gts
+                    ]
 
                     loss_c_sdf = (
                         (loss_l1(c_sdf, c_gt)) / num_sdf_samples * lambda_sdf_loss

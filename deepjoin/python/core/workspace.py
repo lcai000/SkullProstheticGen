@@ -39,7 +39,21 @@ def load_model_parameters(experiment_directory, checkpoint, decoder):
     if not os.path.isfile(filename):
         raise Exception('model state dict "{}" does not exist'.format(filename))
     data = torch.load(filename)
-    decoder.load_state_dict(data["model_state_dict"])
+    state_dict = data["model_state_dict"]
+
+    # Checkpoints written by torch.nn.DataParallel prefix every parameter with
+    # "module.". Allow those checkpoints to resume on an unwrapped single-GPU
+    # model, and allow the reverse when loading on multiple GPUs.
+    checkpoint_is_wrapped = next(iter(state_dict), "").startswith("module.")
+    decoder_is_wrapped = next(iter(decoder.state_dict()), "").startswith("module.")
+    if checkpoint_is_wrapped and not decoder_is_wrapped:
+        state_dict = {
+            key.removeprefix("module."): value for key, value in state_dict.items()
+        }
+    elif decoder_is_wrapped and not checkpoint_is_wrapped:
+        state_dict = {"module." + key: value for key, value in state_dict.items()}
+
+    decoder.load_state_dict(state_dict)
     return data["epoch"]
 
 

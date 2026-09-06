@@ -484,6 +484,11 @@ Check CUDA:
 "$PYTHON" -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no CUDA device')"
 ```
 
+Make sure proper path was set
+```bash
+export PYTHONPATH="$PWD/fracturing:$PWD/deepjoin/python${PYTHONPATH:+:$PYTHONPATH}"
+```
+
 Start training:
 
 ```bash

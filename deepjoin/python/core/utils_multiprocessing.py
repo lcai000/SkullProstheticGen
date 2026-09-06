@@ -30,9 +30,20 @@ def load_network(
         weights_only=False,
     )
     state_dict = saved_model_state["model_state_dict"]
-    if device.type != "cuda":
-        # Strip 'module.' prefix from DataParallel-wrapped checkpoints
-        state_dict = {k.replace('module.', ''): v for k, v in state_dict.items()}
+
+    # DataParallel checkpoints prefix parameter names with "module.".  Match
+    # the checkpoint keys to the decoder instead of assuming that every CUDA
+    # checkpoint was saved through DataParallel (single-GPU training is often
+    # saved without the prefix).
+    checkpoint_is_wrapped = next(iter(state_dict), "").startswith("module.")
+    decoder_is_wrapped = next(iter(decoder.state_dict()), "").startswith("module.")
+    if checkpoint_is_wrapped and not decoder_is_wrapped:
+        state_dict = {
+            key.removeprefix("module."): value for key, value in state_dict.items()
+        }
+    elif decoder_is_wrapped and not checkpoint_is_wrapped:
+        state_dict = {"module." + key: value for key, value in state_dict.items()}
+
     decoder.load_state_dict(state_dict)
     if device.type == "cuda":
         decoder = decoder.module.to(device)

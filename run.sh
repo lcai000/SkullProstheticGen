@@ -3,7 +3,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 EXPERIMENT="$SCRIPT_DIR/deepjoin/experiments/mugs/specs.json"
-CHK="2000"
+CHK="${DEEPJOIN_CHECKPOINT:-2000}"
 NUMITS="400"
 NUMSAMPLES="4000"
 MESH_RESOLUTION="128"
@@ -31,31 +31,38 @@ if [ ! -x "$PYTHON" ]; then
 fi
 
 usage() {
-    echo "Usage: $0 -i <input.obj> [-e <specs.json>] [-o <output_dir>] [-n <iters>] [-s <samples>] [-r <resolution>] [-p] [-h]"
+    echo "Usage: $0 -i <input.obj> [-e <specs.json>] [-c <checkpoint>] [-o <output_dir>] [-n <iters>] [-s <samples>] [-r <resolution>] [-g|-p] [-R] [-h]"
     echo ""
     echo "  -i <file>      Input OBJ file (required)"
     echo "  -e <file>      Experiment specs.json (default: deepjoin/experiments/mugs/specs.json)"
+    echo "  -c <checkpoint> Model checkpoint name/number (default: 2000)"
     echo "  -o <dir>       Output root directory (default: ./output)"
     echo "  -n <iters>     Number of latent optimization iterations (default: 400)"
     echo "  -s <samples>   SDF samples per iteration (default: 4000)"
     echo "  -r <resolution> Mesh resolution per axis (default: 128)"
+    echo "  -g             Generate a comparison GIF"
     echo "  -p             Skip comparison image rendering (default)"
-    echo "  Environment: DEEPJOIN_DEVICE, DEEPJOIN_SAMPLE_POINTS, DEEPJOIN_SDF_SURFACE_POINTS"
+    echo "  -R             Render GIF only from an existing inference result"
+    echo "  Environment: DEEPJOIN_CHECKPOINT, DEEPJOIN_DEVICE, DEEPJOIN_SAMPLE_POINTS, DEEPJOIN_SDF_SURFACE_POINTS"
     echo "  -h             Show this help"
     exit 1
 }
 
 SKIP_RENDER="true"
+RENDER_ONLY="false"
 
-while getopts "i:e:o:n:s:r:ph" opt; do
+while getopts "i:e:c:o:n:s:r:gpRh" opt; do
     case $opt in
         i) INPUT_FILE="$OPTARG" ;;
         e) EXPERIMENT="$OPTARG" ;;
+        c) CHK="$OPTARG" ;;
         o) OUTPUT_DIR="$OPTARG" ;;
         n) NUMITS="$OPTARG" ;;
         s) NUMSAMPLES="$OPTARG" ;;
         r) MESH_RESOLUTION="$OPTARG" ;;
+        g) SKIP_RENDER="false" ;;
         p) SKIP_RENDER="true" ;;
+        R) RENDER_ONLY="true" ;;
         h) usage ;;
         *) usage ;;
     esac
@@ -77,6 +84,26 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 INPUT_FILE="$(cd "$(dirname "$INPUT_FILE")" 2>/dev/null && pwd)/$(basename "$INPUT_FILE")"
 OUTPUT_DIR="$(mkdir -p "$OUTPUT_DIR" && cd "$OUTPUT_DIR" && pwd)"
 
+# Source setup to activate venv and set PYTHONPATH
+source "$SCRIPT_DIR/setup.sh"
+
+INPUT_STEM="$(basename "$INPUT_FILE" .obj)"
+
+if [ "$RENDER_ONLY" = "true" ]; then
+    RESULT_DIR="$OUTPUT_DIR/$INPUT_STEM"
+    echo "Rendering only: $RESULT_DIR/comparison.gif"
+    cd "$SCRIPT_DIR/deepjoin"
+    "$PYTHON" python/render_comparison.py \
+        --input_mesh "$INPUT_FILE" \
+        --result_dir "$RESULT_DIR"
+    exit 0
+fi
+
+if [ -z "$CHK" ] || [[ "$CHK" == */* ]]; then
+    echo "Error: checkpoint must be a non-empty name/number, not a path" >&2
+    exit 1
+fi
+
 if [[ "$EXPERIMENT" != /* ]]; then
     EXPERIMENT="$SCRIPT_DIR/$EXPERIMENT"
 fi
@@ -95,17 +122,20 @@ if [ ! -f "$CHECKPOINT_FILE" ]; then
     exit 1
 fi
 
-# Source setup to activate venv and set PYTHONPATH
-source "$SCRIPT_DIR/setup.sh"
-
-INPUT_STEM="$(basename "$INPUT_FILE" .obj)"
 echo "Input:        $INPUT_FILE"
 echo "Output:       $OUTPUT_DIR/$INPUT_STEM/"
 echo "Experiment:   $EXPERIMENT"
+echo "Checkpoint:   $CHK"
 echo "Iterations:   $NUMITS"
 echo ""
 
 cd "$SCRIPT_DIR/deepjoin"
+
+if [ "$SKIP_RENDER" = "true" ]; then
+    RENDER_ARGS=(--skip_render)
+else
+    RENDER_ARGS=(--gif)
+fi
 
 "$PYTHON" python/reconstruct_single.py \
     -e "$EXPERIMENT" \
@@ -126,10 +156,14 @@ cd "$SCRIPT_DIR/deepjoin"
     --lambda2 "$LAMBDA2" \
     --lambda3 "$LAMBDA3" \
     --debug --overwrite \
-    $(if [ "$SKIP_RENDER" = "true" ]; then printf '%s' "--skip_render"; else printf '%s' "--gif"; fi)
+    "${RENDER_ARGS[@]}"
 
 echo ""
 echo "Done! Output: $OUTPUT_DIR/$INPUT_STEM/"
 echo "  Meshes:      $OUTPUT_DIR/$INPUT_STEM/fixed/"
 echo "  Debug files: $OUTPUT_DIR/$INPUT_STEM/debug/"
-echo "  Comparison:  $OUTPUT_DIR/$INPUT_STEM/comparison.gif"
+if [ "$SKIP_RENDER" = "true" ]; then
+    echo "  Comparison:  skipped (use -g to generate a GIF)"
+else
+    echo "  Comparison:  $OUTPUT_DIR/$INPUT_STEM/comparison.gif"
+fi
